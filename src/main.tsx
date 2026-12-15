@@ -11,7 +11,8 @@ import {
   ChevronRight,
   List,
   Box,
-  Tags,
+  ClipboardList,
+  Sparkles,
   ArrowDownWideNarrow,
   HardDrive,
   X,
@@ -43,6 +44,7 @@ import {
   initial,
   sizes,
   availability,
+  kinds,
   type Filters,
   type Asset,
   type Library,
@@ -52,6 +54,7 @@ import {
   Star,
   SourceIcon,
   Select,
+  TagFilter,
   Modal,
   FolderIcon,
   Kind,
@@ -107,12 +110,9 @@ function App() {
       ]),
     [assets],
   );
-  const tags = useMemo(
-    () => unique(assets.flatMap((a) => a.tags || [])).sort(),
-    [assets],
-  );
+  const toReview = assets.filter((a) => a.typeBasis === "Needs review").length;
   const heading = f.collection || f.source || f.page;
-  const filtered = f.search || f.tag || f.kind || f.status;
+  const filtered = f.search || f.tags.length > 0 || f.kind || f.status;
   const set = (data: Partial<Filters>) => setF({ ...f, ...data });
   function navigate(data: Partial<Filters> = {}) {
     if (data.page === "Recently added") setSort(sorts[0]);
@@ -164,18 +164,30 @@ function App() {
     if (sample) localStorage.setItem("demo-v1", JSON.stringify(data));
     setLib(data);
   }
-  async function save(item: Asset, finish = false) {
-    const exists = assets.some((x) => x.id === item.id);
+  async function resetType(id: string) {
     try {
-      if (!sample) {
-        const old = assets.find((x) => x.id === item.id);
-        const changes = Object.fromEntries(
-          Object.entries(item).filter(
-            ([k, v]) => !old || old[k as keyof Asset] !== v,
-          ),
-        );
-        await call("save", { id: item.id, data: changes });
-      }
+      await call("save", { id, data: { kind: null } });
+      setLib(await call<Library>("load"));
+      problem("");
+    } catch (e) {
+      report(e);
+    }
+  }
+  async function save(item: Asset, finish = false, confirmType = false) {
+    const old = assets.find((x) => x.id === item.id);
+    const exists = !!old;
+    try {
+      const changes = Object.fromEntries(
+        Object.entries(item).filter(
+          ([k, v]) => !old || old[k as keyof Asset] !== v,
+        ),
+      );
+      if (confirmType) changes.kind = item.kind;
+      if (!sample) await call("save", { id: item.id, data: changes });
+      if (old?.typeBasis && changes.kind)
+        item = { ...item, typeBasis: "Manual" };
+      if (old?.suggestedTags && changes.tags)
+        item = { ...item, suggestedTags: [] };
       update({
         ...lib,
         assets: exists
@@ -452,6 +464,10 @@ function App() {
             assets.filter((a) => a.added >= Date.now() - 30 * 86400000).length,
             { page: "Recently added" },
           )}
+          {(toReview > 0 || f.page === "Needs review") &&
+            nav("Needs review", <ClipboardList />, toReview, {
+              page: "Needs review",
+            })}
           <h3>
             Sources
             <button
@@ -652,12 +668,10 @@ function App() {
             value={f.kind}
             onChange={(kind) => set({ kind })}
           />
-          <Select
-            icon={<Tags />}
-            label="Tags"
-            values={tags}
-            value={f.tag}
-            onChange={(tag) => set({ tag })}
+          <TagFilter
+            results={results}
+            selected={f.tags}
+            onChange={(tags) => set({ tags })}
           />
           <Select
             icon={<HardDrive />}
@@ -669,7 +683,9 @@ function App() {
           {filtered && (
             <button
               className="clear"
-              onClick={() => set({ kind: "", tag: "", search: "", status: "" })}
+              onClick={() =>
+                set({ kind: "", tags: [], search: "", status: "" })
+              }
             >
               Clear
             </button>
@@ -684,6 +700,27 @@ function App() {
             onChange={setSort}
           />
         </div>
+        {!!f.tags.length && (
+          <div className="activeTags">
+            {f.tags.map((tag) => (
+              <button
+                key={tag}
+                className="tag"
+                aria-label={"Remove tag " + tag}
+                onClick={() => set({ tags: toggle(f.tags, tag) })}
+              >
+                {tag}
+                <X />
+              </button>
+            ))}
+          </div>
+        )}
+        {f.page === "Needs review" && toReview > 0 && (
+          <div className="reviewHint">
+            Open a package to assign its type. You can also confirm Package for
+            a mixed pack.
+          </div>
+        )}
         <div
           ref={panel}
           className="panel"
@@ -726,7 +763,16 @@ function App() {
                     <strong title={i.name}>{i.name}</strong>
                     <div className="meta">
                       <SourceIcon source={i.source} />
-                      <span>{i.source}</span>
+                      <span title={i.source}>
+                        {i.source === "Unity Asset Store" ? (
+                          <>
+                            Unity
+                            <span className="storeSuffix"> Asset Store</span>
+                          </>
+                        ) : (
+                          i.source
+                        )}
+                      </span>
                       <i /> <span>{i.kind}</span>
                     </div>
                   </div>
@@ -759,16 +805,20 @@ function App() {
               <h2>
                 {!assets.length
                   ? "Start your asset library"
-                  : f.collection && !filtered
-                    ? "This collection is empty"
-                    : "No matching assets"}
+                  : f.page === "Needs review" && !toReview
+                    ? "Review complete"
+                    : f.collection && !filtered
+                      ? "This collection is empty"
+                      : "No matching assets"}
               </h2>
               <p>
                 {!assets.length
                   ? "Index a folder, scan Unity’s cache, or add a product link."
-                  : f.collection && !filtered
-                    ? "Open an asset and select this collection to add it."
-                    : "Try different filters or browse all assets."}
+                  : f.page === "Needs review" && !toReview
+                    ? "Every Unity product has a type."
+                    : f.collection && !filtered
+                      ? "Open an asset and select this collection to add it."
+                      : "Try different filters or browse all assets."}
               </p>
               {!assets.length ? (
                 <div className="wrap">
@@ -1020,7 +1070,7 @@ function App() {
               >
                 Reset grid size and view
               </button>
-              <p className="version">Complete Asset Library · v0.2.0</p>
+              <p className="version">Complete Asset Library · v0.3.0</p>
             </>
           )}
           {modal === "delete" && (
@@ -1174,8 +1224,36 @@ function App() {
                   Edit
                 </button>
               </div>
+              {a.typeBasis === "Needs review" && (
+                <form
+                  className="reviewType"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const kind = String(
+                      new FormData(e.currentTarget).get("kind"),
+                    );
+                    save({ ...a, kind }, false, true);
+                  }}
+                >
+                  <label>
+                    Asset type
+                    <select name="kind" defaultValue={a.kind}>
+                      {kinds.map((k) => (
+                        <option key={k}>{k}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <button className="primary">Set type</button>
+                </form>
+              )}
+              {a.typeBasis === "Manual" && a.productId && !sample && (
+                <button className="textLink" onClick={() => resetType(a.id)}>
+                  Use automatic type
+                </button>
+              )}
               <dl>
                 {Object.entries({
+                  "Type source": a.typeBasis,
                   Publisher: a.publisher,
                   Availability: availability(a),
                   Format: a.format,
@@ -1210,8 +1288,16 @@ function App() {
                       <button
                         key={t}
                         className="tag"
-                        onClick={() => navigate({ tag: t })}
+                        onClick={() => navigate({ tags: [t] })}
+                        title={
+                          a.suggestedTags?.includes(t)
+                            ? "Suggested from Unity metadata"
+                            : "Filter by this tag"
+                        }
                       >
+                        {a.suggestedTags?.includes(t) && (
+                          <Sparkles aria-label="Suggested tag" />
+                        )}
                         {t}
                       </button>
                     ))}

@@ -1,6 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { demo, filter, initial, sorts, tagsFrom } from "../src/model";
+import {
+  demo,
+  filter,
+  initial,
+  sorts,
+  tagsFrom,
+  tagOptions,
+} from "../src/model";
 const assets = demo().assets;
 test("search combines fields across different sources", () => {
   assert.equal(
@@ -24,7 +31,7 @@ test("collections, favorites and tags intersect", () => {
         ...initial,
         page: "Favorites",
         collection: "Fantasy RPG",
-        tag: "Armor",
+        tags: ["Armor"],
       },
       sorts[0],
     ).map((a) => a.name),
@@ -67,5 +74,37 @@ test("account and hidden filters are independent of disk availability", () => {
       sorts[0],
     ).length,
     1,
+  );
+});
+test("combined tags use equivalent spellings and count each item once", () => {
+  const items = [
+    { ...assets[0], tags: ["Fantasy", "Lowpoly", "Low Poly"] },
+    { ...assets[1], tags: ["sci-fi", "low_poly"] },
+    { ...assets[2], tags: ["Fantasy"] },
+  ];
+  assert.deepEqual(tagOptions(items, []), [
+    { label: "Fantasy", count: 2 },
+    { label: "Low Poly", count: 2 },
+    { label: "Sci-Fi", count: 1 },
+  ]);
+  assert.deepEqual(
+    filter(items, { ...initial, tags: ["Fantasy", "Low Poly"] }, sorts[0]),
+    [items[0]],
+  );
+  assert.deepEqual(
+    filter(items, { ...initial, search: "SciFi low-poly" }, sorts[0]),
+    [items[1]],
+  );
+  assert.deepEqual(tagOptions([], ["Fantasy"]), [
+    { label: "Fantasy", count: 0 },
+  ]);
+});
+test("only unresolved types are sent to review", () => {
+  const items = ["Needs review", "Manual", "Imported type", undefined].map(
+    (typeBasis, i) => ({ ...assets[i], kind: "Package", typeBasis }),
+  );
+  assert.deepEqual(
+    filter(items, { ...initial, page: "Needs review" }, sorts[0]),
+    [items[0]],
   );
 });

@@ -12,6 +12,11 @@
 - [x] Import saved My Assets pages, including hidden products, product artwork and labels.
 - [x] Verify against account totals, merge cached packages by product ID and test repeat imports.
 
+## 0.3 · Asset categorization
+
+- [x] Classify Unity products and suggest tags locally, with an explanation of the type and a review list.
+- [x] Preserve manual corrections and support filtering by several tags across sources.
+
 ## Next · Import more of the library
 
 - [ ] Detect incomplete or stale sets of saved pages and report gaps before importing.

@@ -51,7 +51,7 @@ export function Editor({
           ...item,
           name: item.name.trim(),
           source: item.source.trim(),
-          tags: tagsFrom(tags),
+          tags: tags === (a.tags?.join(", ") || "") ? a.tags : tagsFrom(tags),
         });
       }}
     >

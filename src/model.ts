@@ -6,6 +6,8 @@ export type Asset = {
   added: number;
   star?: boolean;
   tags?: string[];
+  suggestedTags?: string[];
+  typeBasis?: string;
   collections?: string[];
   publisher?: string;
   url?: string;
@@ -50,6 +52,9 @@ export const kinds = [
   "Image",
   "Material",
   "VFX",
+  "Shader",
+  "Template",
+  "UI",
   "Package",
   "Tool",
   "Video",
@@ -89,14 +94,43 @@ export const initial = {
   source: "",
   collection: "",
   kind: "",
-  tag: "",
+  tags: [] as string[],
   status: "",
   search: "",
 };
 export type Filters = typeof initial;
+// Preserve the stored label while treating e.g. Lowpoly and Low Poly as one filter.
+export function tagKey(tag: string) {
+  const lower = tag.toLowerCase();
+  return lower.replace(/[\s_-]+/g, "") || lower;
+}
+export function tagOptions(items: Asset[], selected: string[]) {
+  const options = new Map<string, { label: string; count: number }>();
+  for (const label of selected) options.set(tagKey(label), { label, count: 0 });
+  for (const a of items) {
+    const counted = new Set<string>();
+    for (const tag of a.tags || []) {
+      const key = tagKey(tag);
+      if (counted.has(key)) continue;
+      counted.add(key);
+      const option = options.get(key);
+      if (option) option.count++;
+      else
+        options.set(key, {
+          label:
+            key === "lowpoly" ? "Low Poly" : key === "scifi" ? "Sci-Fi" : tag,
+          count: 1,
+        });
+    }
+  }
+  return [...options.values()].sort((a, b) => a.label.localeCompare(b.label));
+}
 export function filter(items: Asset[], f: Filters, sort: string) {
   const words = f.search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const selected = f.tags.map(tagKey);
   const results = items.filter((a) => {
+    if (f.page === "Needs review" && a.typeBasis !== "Needs review")
+      return false;
     if (f.page === "Favorites" && !a.star) return false;
     if (f.page === "Unity account" && !a.unityAccount) return false;
     if (f.page === "Hidden in Unity" && !a.unityHidden) return false;
@@ -106,7 +140,7 @@ export function filter(items: Asset[], f: Filters, sort: string) {
     if (
       (f.source && a.source !== f.source) ||
       (f.kind && f.kind !== a.kind) ||
-      (f.tag && !a.tags?.includes(f.tag))
+      !selected.every((key) => a.tags?.some((tag) => tagKey(tag) === key))
     )
       return false;
     if (f.status && f.status !== availability(a)) return false;
@@ -130,7 +164,11 @@ export function filter(items: Asset[], f: Filters, sort: string) {
     ]
       .join(" ")
       .toLowerCase();
-    return words.every((word) => fields.includes(word));
+    return words.every(
+      (word) =>
+        fields.includes(word) ||
+        a.tags?.some((t) => tagKey(t).includes(tagKey(word))),
+    );
   });
   const hasArt = (a: Asset) =>
     Number(Boolean(a.cover || a.autoCover || a.tile !== undefined));

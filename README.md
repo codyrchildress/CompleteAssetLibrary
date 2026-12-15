@@ -7,7 +7,7 @@ A Windows desktop catalog for game assets. Browse Unity account purchases, downl
 1. Open **Complete Asset Library.exe** in the project folder. A fresh Windows account starts with an empty library.
 2. Choose **Add assets → Unity account** for saved account pages. Use **Add assets → Unity download cache** to index the standard downloaded package cache. Choose the custom cache option if you moved it. Use **Local folder** for recordings, models, textures, archives or other libraries. Pick the parent once. Nested or overlapping sources are rejected.
 3. Choose **Manual entry** for purchases elsewhere or products you haven’t downloaded. Type any source name and add a link, artwork and tags. Unity cache indexing does not sign in or enumerate online entitlements.
-4. Press **Ctrl K** and search across names, tags, publishers, categories, file paths, formats, collections and notes. Words can match different fields. Filter by type, tag or availability. Recently added covers the last 30 days. The slider changes card size.
+4. Press **Ctrl K** and search across names, tags, publishers, categories, file paths, formats, collections and notes. Words can match different fields. Filter by type, tags or availability. Recently added covers the last 30 days. The slider changes card size.
 5. Open a card to inspect details, show its file in Explorer, follow a listing, edit metadata, or add it to a collection. Click a collection’s pencil to rename or remove it. Mark favorites with the heart.
 6. Use **Refresh sources** after downloading or moving files. The scanner does not move originals. Disconnected roots retain their records. Missing files within a reachable folder are flagged. A move to a new path creates a new record. Removing a folder in Settings removes its entries and their edits.
 7. **Settings → Explore demo library** opens a separate fictional sample catalog. Demo edits stay in the WebView profile. **Exit demo** returns to your real catalog.
@@ -18,9 +18,17 @@ Open [My Assets](https://assetstore.unity.com/account/assets) in a desktop Chrom
 
 Use **Add assets → Unity account → Select pages** to select the archives together. The app reads them locally and matches Unity product IDs. Check the report against the store totals. The Unity account view includes hidden items. Use **Hidden in Unity** for the subset and **Availability → Catalog only** for products without local downloads.
 
-Import updated pages to add new purchases and update metadata. A folder refresh only checks files. Missing products on a later export are retained because the selection can be partial. The catalog combines imports by product ID across accounts. A custom title, tag list or other edit takes priority. If a label describes a known type it can supply the initial type, otherwise an undownloaded product defaults to Package. Local cache categories take precedence.
+Import updated pages to add new purchases and update metadata. A folder refresh only checks files. Missing products on a later export are retained because the selection can be partial. The catalog combines imports by product ID across accounts. A custom title, tag list or other edit takes priority. Use the type and tags on each card to browse across stores.
 
 Keep archives private and outside the source repository. They may contain personal account details. The app does not need them for browsing once an import succeeds. It stores product fields, labels, and thumbnails and never requests a password. The page format depends on Unity's current English desktop layout.
+
+## Browse by type and tags
+
+Open **Tags** to search the tags on the current results. Check multiple tags to require all of them. For example, combine **Fantasy** and **Low Poly**, then choose **Environment** under Asset types. Counts show how many of the current results have each tag. Remove one selected tag with its × or use **Clear** to reset the filters. Alternate spellings such as Lowpoly and Low Poly match together.
+
+Unity products get their type from cached package categories, recognized labels or title keywords, in that order. Open a card and check **Type source** to see the evidence. Sparkles mark suggested tags for themes, styles or features. These offline rules can misread ambiguous names. They do not verify package contents, license terms or compatibility.
+
+Open **Needs review** for Unity packages with no clear type. Choose a type on the card and press **Set type**, or confirm **Package** for a mixed pack. Use **Edit** on any card to correct its type or tags. Your edits persist across refreshes. **Use automatic type** removes a manual Unity type override. Editing the tag list replaces the whole list with your selection. You can browse existing purchases immediately without importing the pages again.
 
 ## Previews and limits
 

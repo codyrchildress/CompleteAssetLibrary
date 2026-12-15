@@ -23,8 +23,12 @@ import {
   AudioLines,
   FileQuestion,
   Layers3,
+  PanelsTopLeft,
+  FileBox,
+  Blend,
+  Tags,
 } from "lucide-react";
-import { type Asset } from "./model";
+import { tagKey, tagOptions, type Asset } from "./model";
 
 export function SourceIcon({ source: s }: { source: string }) {
   if (s === "Unity Asset Store")
@@ -54,6 +58,9 @@ export function Kind({ kind }: { kind: string }) {
         Character: UserRound,
         Audio: AudioLines,
         Music: Music2,
+        UI: PanelsTopLeft,
+        Template: FileBox,
+        Shader: Blend,
         Image,
         Video: Film,
         Material: Shapes,
@@ -142,6 +149,109 @@ export function Star({ a, save }: { a: Asset; save: (a: Asset) => void }) {
     </button>
   );
 }
+function usePopup() {
+  const [open, set] = useState(false),
+    ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    function close(e: PointerEvent) {
+      if (!ref.current?.contains(e.target as Node)) set(false);
+    }
+    function esc(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        set(false);
+        ref.current?.querySelector("button")?.focus();
+      }
+    }
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+  return { open, set, ref };
+}
+
+export function TagFilter({
+  results,
+  selected,
+  onChange,
+}: {
+  results: Asset[];
+  selected: string[];
+  onChange: (tags: string[]) => void;
+}) {
+  const { open, set, ref } = usePopup();
+  const [query, search] = useState("");
+  const choices = open
+    ? tagOptions(results, selected).filter(({ label }) =>
+        tagKey(label).includes(tagKey(query.trim())),
+      )
+    : [];
+  return (
+    <div ref={ref} className="select">
+      <button
+        aria-expanded={open}
+        className={"control " + (selected.length ? "on" : "")}
+        onClick={() => {
+          search("");
+          set(!open);
+        }}
+      >
+        <Tags />
+        <span>Tags{selected.length ? " · " + selected.length : ""}</span>
+        <ChevronDown />
+      </button>
+      {open && (
+        <div className="menu tagMenu">
+          <input
+            autoFocus
+            aria-label="Find tags"
+            placeholder="Find tags…"
+            value={query}
+            onChange={(e) => search(e.target.value)}
+          />
+          <div className="tagHint">
+            Match all selected tags
+            {!!selected.length && (
+              <button className="clear" onClick={() => onChange([])}>
+                Clear tags
+              </button>
+            )}
+          </div>
+          <div className="tagChoices">
+            {choices.map(({ label, count }) => {
+              const key = tagKey(label);
+              const active = selected.some((t) => tagKey(t) === key);
+              return (
+                <label key={key}>
+                  <input
+                    type="checkbox"
+                    checked={active}
+                    onChange={() => {
+                      onChange(
+                        active
+                          ? selected.filter((t) => tagKey(t) !== key)
+                          : [...selected, label],
+                      );
+                      search("");
+                    }}
+                  />
+                  <span>{label}</span>
+                  <small aria-hidden="true">{count}</small>
+                </label>
+              );
+            })}
+            {!choices.length && <p>No matching tags</p>}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function Select({
   icon,
   label,
@@ -157,23 +267,7 @@ export function Select({
   onChange: (v: string) => void;
   sort?: boolean;
 }) {
-  const [open, set] = useState(false),
-    ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    function close(e: PointerEvent) {
-      if (!ref.current?.contains(e.target as Node)) set(false);
-    }
-    function esc(e: KeyboardEvent) {
-      if (e.key === "Escape") set(false);
-    }
-    document.addEventListener("pointerdown", close);
-    document.addEventListener("keydown", esc);
-    return () => {
-      document.removeEventListener("pointerdown", close);
-      document.removeEventListener("keydown", esc);
-    };
-  }, [open]);
+  const { open, set, ref } = usePopup();
   return (
     <div ref={ref} className={"select " + (sort ? "sort" : "")}>
       <button

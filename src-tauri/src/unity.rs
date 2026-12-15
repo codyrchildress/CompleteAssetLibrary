@@ -22,26 +22,9 @@ fn text(el: ElementRef) -> String {
         .collect::<Vec<_>>()
         .join(" ")
 }
-// Only map explicit user-defined Unity labels. A local package's category takes priority.
+// Only store explicit Unity labels as the initial type. Title matches are computed when browsing.
 fn kind(tags: &[String]) -> &'static str {
-    for (tag, kind) in [
-        ("characters", "Character"),
-        ("animation", "Animation"),
-        ("audio", "Audio"),
-        ("music", "Audio"),
-        ("fx", "VFX"),
-        ("vfx", "VFX"),
-        ("materials", "Material"),
-        ("textures", "Material"),
-        ("environments", "Environment"),
-        ("editortools", "Tool"),
-        ("3d models", "3D Model"),
-    ] {
-        if tags.iter().any(|s| s.eq_ignore_ascii_case(tag)) {
-            return kind;
-        }
-    }
-    "Package"
+    catalog::classify::label_type(tags).map_or("Package", |(kind, _)| kind)
 }
 fn cover(home: &Path, bytes: &[u8]) -> Result<String> {
     ensure!(bytes.len() <= 8 * 1024 * 1024, "Cover too large");

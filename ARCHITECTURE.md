@@ -20,6 +20,14 @@ Each product has a rootless record keyed by `unity:<product ID>`. The catalog pr
 
 The offline example accepts an explicit catalog directory followed by one or more archive paths. Use a temporary database for tests. Never use private exports as committed fixtures.
 
+## Classification
+
+`src-tauri/src/catalog/classify.rs` runs when reading Unity products, after combining file and account metadata and before applying the edit overlay. The initial type uses the same label table as new account imports. A specific package category takes precedence. For generic packages, ordered title rules match whole words, so audio can take precedence over the environment a sound pack depicts. The UI shows the source or a review prompt. Theme and style tags are derived independently from the imported name, category and labels. They are separated in `suggestedTags` and included in the searchable tag list.
+
+No schema migration or rewrite is needed. Saving a changed type or tag list overrides just that field. A null type in a patch to an existing override removes that key via SQLite JSON merge patch. Editing a different field preserves the original tags array, keeping suggestions automatic. The backup JSON contains the displayed metadata. SQLite retains the raw records and edits.
+
+For local checks run `cargo run --release --example category_audit -- PATH_TO_DATABASE` from the Rust project. It reads the specified database in read-only mode and prints aggregate type counts. An optional second argument creates a new file containing private card data. Keep that output outside the repository.
+
 ## Adding sources
 
 To add another file type, extend the extension mapping and the metadata reader and cover logic in the scanner. Keep the user overlay separate and add a fixture for rescan behavior. For account sources introduce a stable key combining connector name and provider product ID, handle editions separately, and reuse the display shape. A remote source needs a different refresh policy from a directory. Do not infer ownership from product page visibility. Never commit real catalog data, access tokens or personal paths.

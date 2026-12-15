@@ -59,6 +59,12 @@ fn account_and_local_records_share_one_card() {
     .unwrap();
     assert_eq!(catalog::records(&db).unwrap().len(), 2);
     assert_eq!(unity::import(&home, &mut db, &[page]).unwrap()["added"], 0);
+    catalog::edit(
+        &mut db,
+        "unity:123",
+        json!({"kind":"UI","tags":["Personal"]}),
+    )
+    .unwrap();
     db.execute("DELETE FROM roots", []).unwrap();
     let a = catalog::records(&db).unwrap();
     assert_eq!(a.len(), 2);
@@ -66,6 +72,20 @@ fn account_and_local_records_share_one_card() {
     assert!(a
         .iter()
         .any(|v| v["notes"] == "Updated" && v["star"] == true));
+    let edited = a.iter().find(|v| v["productId"] == "123").unwrap();
+    assert_eq!(edited["kind"], "UI");
+    assert_eq!(edited["typeBasis"], "Manual");
+    assert_eq!(edited["tags"], json!(["Personal"]));
+    assert_eq!(edited["suggestedTags"], json!([]));
+    catalog::edit(&mut db, "unity:123", json!({"kind":null})).unwrap();
+    let reset = catalog::records(&db)
+        .unwrap()
+        .into_iter()
+        .find(|v| v["productId"] == "123")
+        .unwrap();
+    assert_eq!(reset["typeBasis"], "Needs review");
+    assert_eq!(reset["tags"], json!(["Personal"]));
+    assert_eq!(reset["notes"], "Updated");
     drop(db);
     fs::remove_dir_all(home).unwrap();
 }

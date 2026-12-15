@@ -45,3 +45,81 @@ test("browse, favorite, create a collection, add a link, edit and reload", async
   await expect(page.getByText("Pines")).toBeVisible();
   expect(errors).toEqual([]);
 });
+test("search tags, combine them, and clear without losing the text search", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByLabel("Search assets").fill("fantasy");
+  await page.getByRole("button", { name: "Tags", exact: true }).click();
+  await page.getByLabel("Find tags").fill("fant");
+  await page.getByRole("checkbox", { name: "Fantasy" }).check();
+  await expect(page.locator("article")).toHaveCount(5);
+  await page.getByRole("checkbox", { name: "Magic" }).check();
+  await expect(page.locator("article")).toHaveCount(1);
+  await expect(page.locator("article")).toContainText("Arcane Portals");
+  await page.keyboard.press("Escape");
+  await expect(page.getByLabel("Find tags")).toHaveCount(0);
+  await expect(page.getByLabel("Search assets")).toHaveValue("fantasy");
+  await page.getByLabel("Remove tag Magic").click();
+  await expect(page.locator("article")).toHaveCount(5);
+  await page.getByRole("button", { name: "Clear", exact: true }).click();
+  await expect(page.locator("article")).toHaveCount(12);
+});
+
+test("review a mixed package and keep suggestions when editing notes", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.evaluate(() =>
+    localStorage.setItem(
+      "demo-v1",
+      JSON.stringify({
+        assets: [
+          {
+            id: "example",
+            name: "Enchanted box",
+            source: "Unity Asset Store",
+            kind: "Package",
+            typeBasis: "Needs review",
+            tags: ["Magic"],
+            suggestedTags: ["Magic"],
+            added: 1,
+          },
+        ],
+        collections: [],
+        roots: [],
+        home: "",
+      }),
+    ),
+  );
+  await page.reload();
+  await page.getByRole("button", { name: /Needs review/ }).click();
+  await page.locator(".asset").click();
+  await page
+    .getByRole("combobox", { name: "Asset type" })
+    .selectOption("Shader");
+  await page.getByRole("button", { name: "Set type", exact: true }).click();
+  await expect(page.locator("article")).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toContainText("Manual");
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByLabel("Notes").fill("Useful");
+  await page.getByText("Save asset").click();
+  await expect(page.getByTitle("Suggested from Unity metadata")).toBeVisible();
+  await page.reload();
+  await expect(page.locator("article")).toContainText("Shader");
+  await expect(page.getByRole("button", { name: /Needs review/ })).toHaveCount(
+    0,
+  );
+});
+test("compact gallery cards show their full type", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("cardSize", "185"));
+  await page.goto("/");
+  const types = page.locator("article .meta > span:last-child");
+  await expect(types).toHaveCount(12);
+  await expect(page.locator("article .storeSuffix").first()).toBeHidden();
+  expect(
+    await types.evaluateAll((nodes) =>
+      nodes.every((node) => node.scrollWidth <= node.clientWidth),
+    ),
+  ).toBe(true);
+});

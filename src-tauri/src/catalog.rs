@@ -1,3 +1,5 @@
+#[path = "catalog/classify.rs"]
+pub(crate) mod classify;
 use anyhow::{bail, Context, Result};
 use rusqlite::{params, Connection};
 use serde_json::{json, Value};
@@ -78,8 +80,15 @@ pub fn records(db: &Connection) -> Result<Vec<Value>> {
         if v["autoCover"].is_null() && v["accountCover"].is_string() {
             v["autoCover"] = v["accountCover"].clone();
         }
+        classify::enrich(&mut v);
         if let Some(s) = row.get::<_, Option<String>>(2)? {
             let e: Value = serde_json::from_str(&s)?;
+            if e["kind"].is_string() {
+                v["typeBasis"] = json!("Manual");
+            }
+            if e["tags"].is_array() {
+                v["suggestedTags"] = json!([]);
+            }
             for k in [
                 "name",
                 "source",
