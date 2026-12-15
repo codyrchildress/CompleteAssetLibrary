@@ -7,9 +7,14 @@
 - [x] Search, filters, grid and list, collections, favorites and metadata.
 - [x] Local media, rescan, backup and JSON export.
 
+## 0.2 · Unity account library
+
+- [x] Import saved My Assets pages, including hidden products, product artwork and labels.
+- [x] Verify against account totals, merge cached packages by product ID and test repeat imports.
+
 ## Next · Import more of the library
 
-- [ ] Investigate supported Unity account export options for undownloaded products. Test against a known account count.
+- [ ] Detect incomplete or stale sets of saved pages and report gaps before importing.
 - [ ] Add a previewable CSV/JSON import for purchases from additional stores, with stable source IDs and conflict reporting.
 - [ ] Add progress, cancellation, path relinking and missing artwork tools.
 - [ ] Validate Fab, KitBash3D, Sketchfab, CGTrader and Humble Bundle workflows individually before enabling sync.

@@ -1073,3 +1073,61 @@ dialog .error {
     padding-right: var(--pad);
   }
 }
+.unitySteps {
+  margin: 16px 0;
+  padding-left: 20px;
+  color: #d9dae5;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.unitySteps li {
+  padding: 4px 0 5px 4px;
+}
+.unitySteps .textLink {
+  margin: 0;
+  font-size: inherit;
+}
+.unitySteps .textLink svg {
+  height: 14px;
+  width: 14px;
+}
+.unityArt {
+  display: grid;
+  place-items: center;
+  position: relative;
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  background: #12121b;
+  isolation: isolate;
+}
+.unityArt .blur {
+  position: absolute;
+  width: 115%;
+  height: 115%;
+  object-fit: cover;
+  filter: blur(20px);
+  opacity: 0.48;
+  z-index: -1;
+}
+.unityArt .square {
+  position: absolute;
+  height: 76%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  border-radius: 9%;
+  box-shadow: 0 4px 16px #0005;
+}
+.hero .unityArt .square {
+  height: min(150px, 72%);
+}
+.rows .unityArt .square {
+  height: 92%;
+}
+.navigation .nav {
+  gap: 9px;
+  padding-inline: 10px;
+}
+.navigation {
+  scrollbar-color: #3a3a47 transparent;
+}

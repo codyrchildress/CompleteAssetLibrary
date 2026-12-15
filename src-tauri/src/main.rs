@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod catalog;
+mod unity;
 use anyhow::{bail, Context, Result};
 use rusqlite::{params, OptionalExtension};
 use serde_json::{json, Value};
@@ -59,6 +60,22 @@ fn run(app: AppHandle, action: &str, p: Value) -> Result<Value> {
                 )
                 .optional()?;
             json!({"assets":assets,"roots":catalog::roots(&db)?,"home":home,"collections":pref.map(|s|serde_json::from_str::<Value>(&s)).transpose()?.unwrap_or(json!([]))})
+        }
+        "unityPages" => {
+            let Some(files) = app
+                .dialog()
+                .file()
+                .set_title("Select saved Unity My Assets pages")
+                .add_filter("Unity My Assets", &["mhtml", "mht"])
+                .blocking_pick_files()
+            else {
+                return Ok(Value::Null);
+            };
+            let paths = files
+                .into_iter()
+                .map(|f| f.into_path())
+                .collect::<Result<Vec<_>, _>>()?;
+            unity::import(&home, &mut db, &paths)?
         }
         "folder" | "unity" | "customUnity" => {
             let path = if action == "unity" {
@@ -125,7 +142,7 @@ fn run(app: AppHandle, action: &str, p: Value) -> Result<Value> {
         }
         "show" => {
             let path: String = db.query_row(
-                "SELECT json_extract(data,'$.path') FROM records WHERE id=?1",
+                "SELECT json_extract(data,'$.path') FROM records WHERE root IS NOT NULL AND (id=?1 OR 'unity:'||json_extract(data,'$.productId')=?1) ORDER BY missing,id LIMIT 1",
                 [id],
                 |r| r.get(0),
             )?;

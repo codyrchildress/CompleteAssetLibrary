@@ -12,10 +12,18 @@ The React app talks to a single Tauri command in `src-tauri/src/main.rs`. Blocki
 - Collection names live in preferences and membership in asset overlays. Renaming or dropping a collection updates memberships and preferences transactionally.
 - Cover filenames are derived from source path, size and modified time. The app limits image decoding, creates bounded PNG previews and grants the WebView access to specific preview and playable media paths. It never extracts archives or loads their scripts. Thumbnails can outlive removed records.
 
+## Unity account snapshots
+
+The Unity module parses the saved My Assets HTML from a local multipart archive. It does not execute page code or load remote URLs. Artwork is matched to embedded Unity key images, decoded under size limits and written to the local cover cache. The database transaction starts after all pages parse successfully. Parsing can leave unreferenced thumbnails if a later page fails.
+
+Each product has a rootless record keyed by `unity:<product ID>`. The catalog projects matching local package metadata onto this record, preferring a present file and then sorting by path. Scanned rows remain independent so refresh and source removal keep working. The first matching local edit overlay seeds a new account card. Later account edits persist independently. Multiple local copies appear as a single card. Local-only assets are unaffected.
+
+The offline example accepts an explicit catalog directory followed by one or more archive paths. Use a temporary database for tests. Never use private exports as committed fixtures.
+
 ## Adding sources
 
 To add another file type, extend the extension mapping and the metadata reader and cover logic in the scanner. Keep the user overlay separate and add a fixture for rescan behavior. For account sources introduce a stable key combining connector name and provider product ID, handle editions separately, and reuse the display shape. A remote source needs a different refresh policy from a directory. Do not infer ownership from product page visibility. Never commit real catalog data, access tokens or personal paths.
 
 ## Scaling boundaries
 
-Version 0.1 loads the full metadata list into memory and renders cards incrementally. Large roots can take time on initial thumbnail creation. Future indexing should support cancellation, progress events and paged queries. No continuous watcher, remote sign-in or automatic cross-market deduplication is implemented.
+The app loads the full metadata list into memory and renders cards incrementally. Large roots can take time on initial thumbnail creation. Future indexing should support cancellation, progress events and paged queries. No continuous watcher, remote sign-in or automatic cross-market deduplication is implemented.

@@ -46,3 +46,26 @@ test("artwork sort keeps assets without covers discoverable", () => {
     [assets[1].id, assets[0].id],
   );
 });
+test("account and hidden filters are independent of disk availability", () => {
+  const items = [
+    { ...assets[0], unityAccount: true, unityHidden: true },
+    { ...assets[1], unityAccount: true, path: "disk" },
+    assets[2],
+  ];
+  assert.equal(
+    filter(items, { ...initial, page: "Unity account" }, sorts[0]).length,
+    2,
+  );
+  assert.equal(
+    filter(items, { ...initial, page: "Hidden in Unity" }, sorts[0]).length,
+    1,
+  );
+  assert.equal(
+    filter(
+      items,
+      { ...initial, page: "Unity account", status: "Catalog only" },
+      sorts[0],
+    ).length,
+    1,
+  );
+});

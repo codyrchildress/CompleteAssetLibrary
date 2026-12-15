@@ -4,6 +4,9 @@ target/
 src-tauri/gen/
 *.log
 *.db*
+*.mhtml
+*.mht
+*.sqlite3*
 .tmp/
 /Complete Asset Library.exe
 /src-tauri/icons/android/

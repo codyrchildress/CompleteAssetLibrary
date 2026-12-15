@@ -84,6 +84,21 @@ export function Preview({
     /^(mp4|webm|mov)$/i.test(a.format || "")
   )
     return <video controls src={convertFileSrc(a.path)} />;
+  if (file && !failed && a.accountCover === file && !a.cover) {
+    const src = convertFileSrc(home + "\\covers\\" + file);
+    return (
+      <div className="unityArt">
+        <img alt="" loading="lazy" className="blur" src={src} />
+        <img
+          alt=""
+          loading="lazy"
+          className="square"
+          src={src}
+          onError={() => fail(true)}
+        />
+      </div>
+    );
+  }
   if (file && !failed)
     return (
       <img

@@ -18,6 +18,7 @@ pub fn open(home: &Path) -> Result<Connection> {
  CREATE TABLE IF NOT EXISTS roots(path TEXT PRIMARY KEY, unity INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS records(id TEXT PRIMARY KEY, root TEXT REFERENCES roots(path) ON DELETE CASCADE, data TEXT NOT NULL, missing INTEGER NOT NULL DEFAULT 0);
  CREATE INDEX IF NOT EXISTS by_root ON records(root);
+ CREATE INDEX IF NOT EXISTS by_unity_product ON records(json_extract(data,'$.productId')) WHERE root IS NOT NULL;
  CREATE TABLE IF NOT EXISTS edits(id TEXT PRIMARY KEY REFERENCES records(id) ON DELETE CASCADE, data TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS preferences(key TEXT PRIMARY KEY, data TEXT NOT NULL);")?;
     Ok(db)
@@ -40,12 +41,43 @@ fn unity_images() -> Option<PathBuf> {
 
 pub fn records(db: &Connection) -> Result<Vec<Value>> {
     let mut stmt = db.prepare(
-        "SELECT r.id,r.data,e.data,r.missing FROM records r LEFT JOIN edits e ON r.id=e.id",
+        "SELECT r.id,r.data,e.data,r.missing,local.data,local.missing
+ FROM records r LEFT JOIN edits e ON r.id=e.id
+ LEFT JOIN records local ON local.id=CASE WHEN r.id LIKE 'unity:%' THEN (
+ SELECT id FROM records WHERE root IS NOT NULL AND json_extract(data,'$.productId')=json_extract(r.data,'$.productId') ORDER BY missing,id LIMIT 1) END
+ WHERE r.root IS NULL OR NOT EXISTS (SELECT 1 FROM records a WHERE a.id='unity:'||json_extract(r.data,'$.productId'))",
     )?;
     let mut out = vec![];
     let mut rows = stmt.query([])?;
     while let Some(row) = rows.next()? {
         let mut v: Value = serde_json::from_str(&row.get::<_, String>(1)?)?;
+        if let Some(data) = row.get::<_, Option<String>>(4)? {
+            let local: Value = serde_json::from_str(&data)?;
+            for field in [
+                "path",
+                "bytes",
+                "format",
+                "engine",
+                "version",
+                "category",
+                "kind",
+                "autoCover",
+            ] {
+                if !local[field].is_null() {
+                    v[field] = local[field].clone()
+                }
+            }
+            if let Some(tags) = v["tags"].as_array_mut() {
+                for tag in local["tags"].as_array().into_iter().flatten() {
+                    if !tags.contains(tag) {
+                        tags.push(tag.clone())
+                    }
+                }
+            }
+        }
+        if v["autoCover"].is_null() && v["accountCover"].is_string() {
+            v["autoCover"] = v["accountCover"].clone();
+        }
         if let Some(s) = row.get::<_, Option<String>>(2)? {
             let e: Value = serde_json::from_str(&s)?;
             for k in [
@@ -68,7 +100,9 @@ pub fn records(db: &Connection) -> Result<Vec<Value>> {
             }
         }
         v["id"] = json!(row.get::<_, String>(0)?);
-        v["missing"] = json!(row.get::<_, bool>(3)?);
+        v["missing"] = json!(row
+            .get::<_, Option<bool>>(5)?
+            .unwrap_or(row.get::<_, bool>(3)?));
         out.push(v);
     }
     Ok(out)

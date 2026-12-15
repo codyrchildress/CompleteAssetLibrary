@@ -25,6 +25,8 @@ import {
   Download,
   LoaderCircle,
   LibraryBig,
+  EyeOff,
+  FileUp,
   Layers,
   Settings,
   PanelLeft,
@@ -85,6 +87,16 @@ function App() {
   const panel = useRef<HTMLDivElement>(null),
     search = useRef<HTMLInputElement>(null);
   const { assets, collections, roots, home } = lib;
+  const accountAssets = assets.filter((i) => i.unityAccount);
+  const hiddenCount = accountAssets.filter((i) => i.unityHidden).length;
+  const [summary, setSummary] = useState<{
+    count: number;
+    added: number;
+    linked: number;
+    duplicates: number;
+    covers: number;
+    pages: number;
+  } | null>(null);
   const a = assets.find((a) => a.id === chosen);
   const results = useMemo(() => filter(assets, f, sort), [assets, f, sort]);
   const allSources = useMemo(
@@ -271,6 +283,7 @@ function App() {
       (
         {
           backup: "Creating backup",
+          unityPages: "Reading Unity pages",
           refresh: "Refreshing sources",
           return: "Opening library",
           forget: "Removing source",
@@ -289,12 +302,19 @@ function App() {
       }
       const result =
         action === "return" ? true : await call<any>(action, { id });
-      if (!result && ["unity", "customUnity", "folder"].includes(action))
+      if (
+        !result &&
+        ["unity", "customUnity", "folder", "unityPages"].includes(action)
+      )
         return;
       const next = await call<Library>("load");
       setLib(next);
       setSample(false);
-      if (action === "refresh") {
+      if (action === "unityPages") {
+        setSummary(result);
+        navigate({ page: "Unity account" });
+        show("importReport");
+      } else if (action === "refresh") {
         const errors = result
           .filter((r: any) => r.error)
           .map((r: any) => r.error);
@@ -450,6 +470,14 @@ function App() {
               { source: s },
             ),
           )}
+          {!!accountAssets.length &&
+            nav("Unity account", <LibraryBig />, accountAssets.length, {
+              page: "Unity account",
+            })}
+          {!!hiddenCount &&
+            nav("Hidden in Unity", <EyeOff />, hiddenCount, {
+              page: "Hidden in Unity",
+            })}
           {!allSources.length && (
             <button className="nav" onClick={() => show("add")}>
               <FolderPlus />
@@ -780,6 +808,8 @@ function App() {
             (
               {
                 add: "Add assets",
+                unityPages: "Import Unity My Assets",
+                importReport: "Unity import complete",
                 details: "Asset details",
                 edit: "Edit asset",
                 manual: "New asset",
@@ -793,6 +823,82 @@ function App() {
           close={close}
         >
           {message}
+          {modal === "unityPages" && (
+            <>
+              <p>
+                Import your account library without downloading any packages.
+                Your sign-in stays in your browser.
+              </p>
+              <ol className="unitySteps">
+                <li>
+                  <button
+                    className="textLink"
+                    onClick={() =>
+                      link("https://assetstore.unity.com/account/assets")
+                    }
+                  >
+                    Open My Assets <ExternalLink size={14} />
+                  </button>{" "}
+                  and set View Results to 100.
+                </li>
+                <li>
+                  Let the thumbnails load, then press <kbd>Ctrl S</kbd>. Save
+                  each page as <strong>Webpage, Single File (.mhtml)</strong>{" "}
+                  under a different name.
+                </li>
+                <li>
+                  Repeat for <strong>Hidden Assets</strong> if needed. Select
+                  the saved pages together below.
+                </li>
+              </ol>
+              <p>
+                Existing products are matched by Unity ID. Your edits and
+                downloads stay in place. Imports are additive. Store these pages
+                privately because they may include account details.
+              </p>
+              <div className="actions">
+                <button onClick={() => show("add")}>Back</button>
+                <button
+                  className="primary"
+                  disabled={!!busy}
+                  onClick={() => task("unityPages")}
+                >
+                  <FileUp />
+                  Select pages
+                </button>
+              </div>
+            </>
+          )}
+          {modal === "importReport" && summary && (
+            <>
+              <p>
+                Read {summary.pages} saved pages. Compare the counts with Unity
+                before discarding the exports.
+              </p>
+              <dl>
+                {Object.entries({
+                  "Unique products": summary.count,
+                  "New cards": summary.added,
+                  "Matched to local files": summary.linked,
+                  "Product thumbnails": summary.covers,
+                  "Repeated rows": summary.duplicates,
+                  "Account total": accountAssets.length,
+                  "Hidden in Unity": hiddenCount,
+                }).map(([k, n]) => (
+                  <div key={k}>
+                    <dt>{k}</dt>
+                    <dd>{n}</dd>
+                  </div>
+                ))}
+              </dl>
+              <div className="actions">
+                <button onClick={() => show("unityPages")}>Import more</button>
+                <button className="primary" onClick={close}>
+                  View assets
+                </button>
+              </div>
+            </>
+          )}
           {modal === "add" && (
             <>
               {sample ? (
@@ -805,7 +911,13 @@ function App() {
                 <>
                   {option(
                     <SourceIcon source="Unity Asset Store" />,
-                    "Unity Asset Store",
+                    "Unity account",
+                    "Import saved My Assets pages, including undownloaded purchases.",
+                    () => show("unityPages"),
+                  )}
+                  {option(
+                    <HardDrive />,
+                    "Unity download cache",
                     "Index downloaded packages in the default Unity cache.",
                     () => task("unity"),
                   )}
@@ -846,6 +958,17 @@ function App() {
               {!sample && (
                 <>
                   <code>{home}</code>
+                  <h4>Unity account</h4>
+                  <p>
+                    {accountAssets.length} products · {hiddenCount} hidden in
+                    Unity
+                  </p>
+                  <button
+                    className="textLink"
+                    onClick={() => show("unityPages")}
+                  >
+                    Update from saved pages…
+                  </button>
                   <h4>Indexed folders</h4>
                   {!roots.length && <p>No folders connected.</p>}
                   {roots.map(([r, u]) => (
@@ -897,7 +1020,7 @@ function App() {
               >
                 Reset grid size and view
               </button>
-              <p className="version">Complete Asset Library · v0.1.0</p>
+              <p className="version">Complete Asset Library · v0.2.0</p>
             </>
           )}
           {modal === "delete" && (
@@ -1057,7 +1180,15 @@ function App() {
                   Availability: availability(a),
                   Format: a.format,
                   "File size": a.bytes !== undefined ? sizes(a.bytes) : "",
-                  Version: a.version,
+                  "Unity library": a.unityAccount
+                    ? a.unityHidden
+                      ? "Hidden in Unity"
+                      : "My Assets"
+                    : "",
+                  "Product ID": a.productId,
+                  "Purchase date": a.purchaseDate,
+                  "Store version": a.storeVersion,
+                  "Local version": a.version,
                   Engine: a.engine,
                   License: a.license || "Unverified",
                 }).map(([k, v]) =>

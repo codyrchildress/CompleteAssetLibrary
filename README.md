@@ -1,16 +1,26 @@
 # Complete Asset Library
 
-A Windows desktop catalog for game assets. Browse downloaded Unity packages, ordinary files and manually added products together. The executable uses the current Windows account’s local catalog. It needs WebView2, but no developer tools, account login or internet connection for local browsing.
+A Windows desktop catalog for game assets. Browse Unity account purchases, downloaded Unity packages, ordinary files and manually added products together. The executable uses the current Windows account’s local catalog. It needs WebView2, but no developer tools, account login or internet connection for local browsing.
 
 ## Start here
 
 1. Open **Complete Asset Library.exe** in the project folder. A fresh Windows account starts with an empty library.
-2. Use **Add assets → Unity Asset Store** to index the standard downloaded package cache. Choose the custom cache option if you moved it. Use **Local folder** for recordings, models, textures, archives or other libraries. Pick the parent once. Nested or overlapping sources are rejected.
+2. Choose **Add assets → Unity account** for saved account pages. Use **Add assets → Unity download cache** to index the standard downloaded package cache. Choose the custom cache option if you moved it. Use **Local folder** for recordings, models, textures, archives or other libraries. Pick the parent once. Nested or overlapping sources are rejected.
 3. Choose **Manual entry** for purchases elsewhere or products you haven’t downloaded. Type any source name and add a link, artwork and tags. Unity cache indexing does not sign in or enumerate online entitlements.
 4. Press **Ctrl K** and search across names, tags, publishers, categories, file paths, formats, collections and notes. Words can match different fields. Filter by type, tag or availability. Recently added covers the last 30 days. The slider changes card size.
 5. Open a card to inspect details, show its file in Explorer, follow a listing, edit metadata, or add it to a collection. Click a collection’s pencil to rename or remove it. Mark favorites with the heart.
 6. Use **Refresh sources** after downloading or moving files. The scanner does not move originals. Disconnected roots retain their records. Missing files within a reachable folder are flagged. A move to a new path creates a new record. Removing a folder in Settings removes its entries and their edits.
 7. **Settings → Explore demo library** opens a separate fictional sample catalog. Demo edits stay in the WebView profile. **Exit demo** returns to your real catalog.
+
+## Import a Unity account
+
+Open [My Assets](https://assetstore.unity.com/account/assets) in a desktop Chromium browser and sign in directly with Unity. In **Assets** clear any filters and select 100 results per page. Wait until the displayed range and images match the page. Save each page with **Ctrl S → Webpage, Single File (.mhtml)** under a different filename. Repeat with the **Hidden Assets** filter. Check the separate UPM tab manually. This importer handles the Assets tab only.
+
+Use **Add assets → Unity account → Select pages** to select the archives together. The app reads them locally and matches Unity product IDs. Check the report against the store totals. The Unity account view includes hidden items. Use **Hidden in Unity** for the subset and **Availability → Catalog only** for products without local downloads.
+
+Import updated pages to add new purchases and update metadata. A folder refresh only checks files. Missing products on a later export are retained because the selection can be partial. The catalog combines imports by product ID across accounts. A custom title, tag list or other edit takes priority. If a label describes a known type it can supply the initial type, otherwise an undownloaded product defaults to Package. Local cache categories take precedence.
+
+Keep archives private and outside the source repository. They may contain personal account details. The app does not need them for browsing once an import succeeds. It stores product fields, labels, and thumbnails and never requests a password. The page format depends on Unity's current English desktop layout.
 
 ## Previews and limits
 
@@ -40,7 +50,7 @@ For a browser-only demo run `npm.cmd run dev`. The web page has no native file a
 ```powershell
 npm.cmd test
 npm.cmd run test:ui
-cargo test --manifest-path src-tauri/Cargo.toml --release --test import
+cargo test --manifest-path src-tauri/Cargo.toml --release --test import --test account
 npm.cmd run package
 ```
 

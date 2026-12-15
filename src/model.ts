@@ -17,6 +17,11 @@ export type Asset = {
   format?: string;
   version?: string;
   productId?: string;
+  unityAccount?: boolean;
+  unityHidden?: boolean;
+  accountCover?: string;
+  storeVersion?: string;
+  purchaseDate?: string;
   missing?: boolean;
   manual?: boolean;
   category?: string;
@@ -93,6 +98,8 @@ export function filter(items: Asset[], f: Filters, sort: string) {
   const words = f.search.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const results = items.filter((a) => {
     if (f.page === "Favorites" && !a.star) return false;
+    if (f.page === "Unity account" && !a.unityAccount) return false;
+    if (f.page === "Hidden in Unity" && !a.unityHidden) return false;
     if (f.page === "Recently added" && a.added < Date.now() - 30 * 86400000)
       return false;
     if (f.collection && !a.collections?.includes(f.collection)) return false;
@@ -116,6 +123,8 @@ export function filter(items: Asset[], f: Filters, sort: string) {
       a.notes,
       a.path,
       a.productId,
+      a.purchaseDate,
+      a.storeVersion,
       ...(a.tags || []),
       ...(a.collections || []),
     ]
