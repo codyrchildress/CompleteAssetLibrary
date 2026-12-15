@@ -17,7 +17,14 @@
 - [x] Classify Unity products and suggest tags locally, with an explanation of the type and a review list.
 - [x] Preserve manual corrections and support filtering by several tags across sources.
 
+## 0.4 · Fab library preview
+
+- [x] Read saved library pages, preview products, select listings and update cards by Fab listing ID.
+- [x] Check duplicate handling, edit preservation, embedded art and cross-store search with fixtures.
+
 ## Next · Import more of the library
+
+- [ ] Check coverage on a signed-in Fab library and compare legacy Unreal Marketplace purchases with launcher availability.
 
 - [ ] Detect incomplete or stale sets of saved pages and report gaps before importing.
 - [ ] Add a previewable CSV/JSON import for purchases from additional stores, with stable source IDs and conflict reporting.

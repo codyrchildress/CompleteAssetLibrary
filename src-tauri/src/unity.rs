@@ -8,7 +8,6 @@ use serde_json::{json, Value};
 use std::{
     collections::{BTreeMap, HashMap},
     fs,
-    hash::{DefaultHasher, Hash, Hasher},
     path::{Path, PathBuf},
 };
 
@@ -26,30 +25,6 @@ fn text(el: ElementRef) -> String {
 fn kind(tags: &[String]) -> &'static str {
     catalog::classify::label_type(tags).map_or("Package", |(kind, _)| kind)
 }
-fn cover(home: &Path, bytes: &[u8]) -> Result<String> {
-    ensure!(bytes.len() <= 8 * 1024 * 1024, "Cover too large");
-    let mut h = DefaultHasher::new();
-    bytes.hash(&mut h);
-    let file = format!("{:016x}.png", h.finish());
-    let dest = home.join("covers").join(&file);
-    if !dest.exists() {
-        let mut reader =
-            image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format()?;
-        let mut limit = image::Limits::default();
-        limit.max_image_width = Some(4096);
-        limit.max_image_height = Some(4096);
-        limit.max_alloc = Some(64 * 1024 * 1024);
-        reader.limits(limit);
-        let img = reader.decode()?;
-        if img.width().max(img.height()) > 800 {
-            img.thumbnail(800, 800).save(dest)?
-        } else {
-            img.save(dest)?
-        }
-    }
-    Ok(file)
-}
-
 fn parse(home: &Path, path: &Path) -> Result<Vec<Value>> {
     ensure!(
         fs::metadata(path)?.len() <= 64 * 1024 * 1024,
@@ -163,7 +138,7 @@ fn parse(home: &Path, path: &Path) -> Result<Vec<Value>> {
                         .get_body_raw()
                         .ok()
                         .context("Invalid image")
-                        .and_then(|b| cover(home, &b))
+                        .and_then(|b| catalog::store_cover(home, &b))
                     {
                         v["accountCover"] = json!(file);
                     }

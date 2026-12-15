@@ -221,6 +221,31 @@ fn image_for_product(dir: &Path, id: &str) -> Option<PathBuf> {
         .map(|f| f.path())
 }
 
+// Decode only embedded image bytes, with the same limits for both stores.
+pub fn store_cover(home: &Path, bytes: &[u8]) -> Result<String> {
+    anyhow::ensure!(bytes.len() <= 8 * 1024 * 1024, "Cover too large");
+    let mut h = DefaultHasher::new();
+    bytes.hash(&mut h);
+    let file = format!("{:016x}.png", h.finish());
+    let dest = home.join("covers").join(&file);
+    if !dest.exists() {
+        let mut reader =
+            image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format()?;
+        let mut limit = image::Limits::default();
+        limit.max_image_width = Some(4096);
+        limit.max_image_height = Some(4096);
+        limit.max_alloc = Some(64 * 1024 * 1024);
+        reader.limits(limit);
+        let img = reader.decode()?;
+        if img.width().max(img.height()) > 800 {
+            img.thumbnail(800, 800).save(dest)?
+        } else {
+            img.save(dest)?
+        }
+    }
+    Ok(file)
+}
+
 pub fn thumbnail(home: &Path, p: &Path) -> Result<String> {
     let m = fs::metadata(p)?;
     if m.len() > 80 * 1024 * 1024 {

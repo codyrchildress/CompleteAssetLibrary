@@ -358,8 +358,11 @@ fn classify<'a>(
     ("Package", "Needs review".to_string())
 }
 
-pub(super) fn enrich(v: &mut Value) {
-    if !v["unityAccount"].as_bool().unwrap_or(false) && v["productId"].as_str().is_none() {
+pub(crate) fn enrich(v: &mut Value) {
+    if !v["unityAccount"].as_bool().unwrap_or(false)
+        && v["productId"].as_str().is_none()
+        && !v["fabId"].is_string()
+    {
         return;
     }
     let name = normalize(v["name"].as_str().unwrap_or_default());

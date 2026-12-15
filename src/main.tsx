@@ -59,6 +59,7 @@ import {
   FolderIcon,
   Kind,
 } from "./components";
+import { FabImport } from "./fab";
 import { Editor, toggle } from "./editor";
 
 const native = isTauri();
@@ -815,7 +816,7 @@ function App() {
                 {!assets.length
                   ? "Index a folder, scan Unity’s cache, or add a product link."
                   : f.page === "Needs review" && !toReview
-                    ? "Every Unity product has a type."
+                    ? "Every imported product has a type."
                     : f.collection && !filtered
                       ? "Open an asset and select this collection to add it."
                       : "Try different filters or browse all assets."}
@@ -851,7 +852,16 @@ function App() {
         </div>
       )}
 
-      {modal && (
+      {modal === "fab" && (
+        <FabImport
+          call={call}
+          loaded={setLib}
+          back={() => show("add")}
+          close={close}
+          view={() => navigate({ source: "Fab" })}
+        />
+      )}
+      {modal && modal !== "fab" && (
         <Modal
           side={modal === "details"}
           title={
@@ -966,6 +976,12 @@ function App() {
                     () => show("unityPages"),
                   )}
                   {option(
+                    <SourceIcon source="Fab" />,
+                    "Fab library",
+                    "Preview saved My Library pages and choose which products to import.",
+                    () => show("fab"),
+                  )}
+                  {option(
                     <HardDrive />,
                     "Unity download cache",
                     "Index downloaded packages in the default Unity cache.",
@@ -1019,6 +1035,13 @@ function App() {
                   >
                     Update from saved pages…
                   </button>
+                  <h4>Fab library</h4>
+                  <p>
+                    {assets.filter((a) => a.fabId).length} imported products
+                  </p>
+                  <button className="textLink" onClick={() => show("fab")}>
+                    Preview saved Fab pages…
+                  </button>
                   <h4>Indexed folders</h4>
                   {!roots.length && <p>No folders connected.</p>}
                   {roots.map(([r, u]) => (
@@ -1070,7 +1093,7 @@ function App() {
               >
                 Reset grid size and view
               </button>
-              <p className="version">Complete Asset Library · v0.3.0</p>
+              <p className="version">Complete Asset Library · v0.4.0</p>
             </>
           )}
           {modal === "delete" && (
@@ -1246,11 +1269,13 @@ function App() {
                   <button className="primary">Set type</button>
                 </form>
               )}
-              {a.typeBasis === "Manual" && a.productId && !sample && (
-                <button className="textLink" onClick={() => resetType(a.id)}>
-                  Use automatic type
-                </button>
-              )}
+              {a.typeBasis === "Manual" &&
+                (a.productId || a.fabId) &&
+                !sample && (
+                  <button className="textLink" onClick={() => resetType(a.id)}>
+                    Use automatic type
+                  </button>
+                )}
               <dl>
                 {Object.entries({
                   "Type source": a.typeBasis,
@@ -1264,6 +1289,7 @@ function App() {
                       : "My Assets"
                     : "",
                   "Product ID": a.productId,
+                  "Fab listing ID": a.fabId,
                   "Purchase date": a.purchaseDate,
                   "Store version": a.storeVersion,
                   "Local version": a.version,
@@ -1291,7 +1317,9 @@ function App() {
                         onClick={() => navigate({ tags: [t] })}
                         title={
                           a.suggestedTags?.includes(t)
-                            ? "Suggested from Unity metadata"
+                            ? a.fabId
+                              ? "Suggested from Fab metadata"
+                              : "Suggested from Unity metadata"
                             : "Filter by this tag"
                         }
                       >

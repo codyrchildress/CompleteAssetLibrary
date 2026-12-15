@@ -20,9 +20,17 @@ Each product has a rootless record keyed by `unity:<product ID>`. The catalog pr
 
 The offline example accepts an explicit catalog directory followed by one or more archive paths. Use a temporary database for tests. Never use private exports as committed fixtures.
 
+## Fab library snapshots
+
+`src-tauri/src/fab.rs` reads the main HTML part of MHTML snapshots saved from the Fab library. It checks the origin and route, resolves listing links, validates UUIDs and builds canonical HTTPS links. It looks for the seller and artwork within one listing at a time. Only embedded image parts are read. The importer never runs page scripts or requests remote images.
+
+The native bridge holds one pending batch in memory and gives the UI a preview token and a list of candidates. The user selects from those IDs. A mismatched token or unknown ID fails before writing. Cancel drops the batch. Confirm decodes supported covers with the same bounds as Unity and upserts the selected records in one transaction. As with Unity, a failed transaction can leave unreferenced image files. The rootless key `fab:<UUID>` and `fabId` field keep these cards separate from Unity package joins, manually entered records and ordinary files. An update preserves the original date, earlier art and seller when missing, and the entire edit overlay.
+
+For a read-only diagnostic, run `cargo run --release --example fab_preview -- PAGE.mhtml` from the Rust project. The example uses an in-memory catalog and prints aggregate counts. The saved page is a user-supplied snapshot. It cannot prove account ownership or completeness.
+
 ## Classification
 
-`src-tauri/src/catalog/classify.rs` runs when reading Unity products, after combining file and account metadata and before applying the edit overlay. The initial type uses the same label table as new account imports. A specific package category takes precedence. For generic packages, ordered title rules match whole words, so audio can take precedence over the environment a sound pack depicts. The UI shows the source or a review prompt. Theme and style tags are derived independently from the imported name, category and labels. They are separated in `suggestedTags` and included in the searchable tag list.
+`src-tauri/src/catalog/classify.rs` runs when reading Unity and Fab products, after combining file and account metadata and before applying the edit overlay. The initial type uses the same label table as new account imports. A specific package category takes precedence. For generic packages, ordered title rules match whole words, so audio can take precedence over the environment a sound pack depicts. The UI shows the source or a review prompt. Theme and style tags are derived independently from the imported name, category and labels. They are separated in `suggestedTags` and included in the searchable tag list.
 
 No schema migration or rewrite is needed. Saving a changed type or tag list overrides just that field. A null type in a patch to an existing override removes that key via SQLite JSON merge patch. Editing a different field preserves the original tags array, keeping suggestions automatic. The backup JSON contains the displayed metadata. SQLite retains the raw records and edits.
 

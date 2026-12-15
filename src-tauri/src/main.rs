@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod catalog;
+mod fab;
 mod unity;
 use anyhow::{bail, Context, Result};
 use rusqlite::{params, OptionalExtension};
@@ -60,6 +61,50 @@ fn run(app: AppHandle, action: &str, p: Value) -> Result<Value> {
                 )
                 .optional()?;
             json!({"assets":assets,"roots":catalog::roots(&db)?,"home":home,"collections":pref.map(|s|serde_json::from_str::<Value>(&s)).transpose()?.unwrap_or(json!([]))})
+        }
+        "fabPreview" => {
+            let Some(files) = app
+                .dialog()
+                .file()
+                .set_title("Select saved Fab My Library pages")
+                .add_filter("Fab My Library", &["mhtml", "mht"])
+                .blocking_pick_files()
+            else {
+                return Ok(Value::Null);
+            };
+            let paths = files
+                .into_iter()
+                .map(|f| f.into_path())
+                .collect::<Result<Vec<_>, _>>()?;
+            let batch = fab::Batch::read(&paths)?;
+            let summary = batch.preview(&db)?;
+            *app.state::<fab::Pending>()
+                .0
+                .lock()
+                .map_err(|_| anyhow::anyhow!("Fab import unavailable"))? = Some(batch);
+            summary
+        }
+        "fabImport" | "fabCancel" => {
+            let pending = app.state::<fab::Pending>();
+            let mut current = pending
+                .0
+                .lock()
+                .map_err(|_| anyhow::anyhow!("Fab import unavailable"))?;
+            let token = p["token"].as_u64().context("Missing preview ID")?;
+            let Some(batch) = current.as_ref().filter(|batch| batch.token == token) else {
+                if action == "fabCancel" {
+                    return Ok(Value::Null);
+                }
+                bail!("Preview expired. Select your Fab pages again.")
+            };
+            let result = if action == "fabImport" {
+                let ids: Vec<String> = serde_json::from_value(p["ids"].clone())?;
+                batch.import(&home, &mut db, &ids)?
+            } else {
+                Value::Null
+            };
+            *current = None;
+            result
         }
         "unityPages" => {
             let Some(files) = app
@@ -194,6 +239,7 @@ async fn library(app: AppHandle, action: String, p: Value) -> Result<Value, Stri
 }
 fn main() {
     tauri::Builder::default()
+        .manage(fab::Pending::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![library])

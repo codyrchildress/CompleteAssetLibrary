@@ -1,11 +1,11 @@
 # Complete Asset Library
 
-A Windows desktop catalog for game assets. Browse Unity account purchases, downloaded Unity packages, ordinary files and manually added products together. The executable uses the current Windows account’s local catalog. It needs WebView2, but no developer tools, account login or internet connection for local browsing.
+A Windows desktop catalog for game assets. Browse Fab and Unity account purchases, downloaded Unity packages, ordinary files and manually added products together. The executable uses the current Windows account’s local catalog. It needs WebView2, but no developer tools, account login or internet connection for local browsing.
 
 ## Start here
 
 1. Open **Complete Asset Library.exe** in the project folder. A fresh Windows account starts with an empty library.
-2. Choose **Add assets → Unity account** for saved account pages. Use **Add assets → Unity download cache** to index the standard downloaded package cache. Choose the custom cache option if you moved it. Use **Local folder** for recordings, models, textures, archives or other libraries. Pick the parent once. Nested or overlapping sources are rejected.
+2. Choose **Add assets → Unity account** or **Add assets → Fab library** for saved account pages. Use **Add assets → Unity download cache** to index the standard downloaded package cache. Choose the custom cache option if you moved it. Use **Local folder** for recordings, models, textures, archives or other libraries. Pick the parent once. Nested or overlapping sources are rejected.
 3. Choose **Manual entry** for purchases elsewhere or products you haven’t downloaded. Type any source name and add a link, artwork and tags. Unity cache indexing does not sign in or enumerate online entitlements.
 4. Press **Ctrl K** and search across names, tags, publishers, categories, file paths, formats, collections and notes. Words can match different fields. Filter by type, tags or availability. Recently added covers the last 30 days. The slider changes card size.
 5. Open a card to inspect details, show its file in Explorer, follow a listing, edit metadata, or add it to a collection. Click a collection’s pencil to rename or remove it. Mark favorites with the heart.
@@ -22,13 +22,22 @@ Import updated pages to add new purchases and update metadata. A folder refresh 
 
 Keep archives private and outside the source repository. They may contain personal account details. The app does not need them for browsing once an import succeeds. It stores product fields, labels, and thumbnails and never requests a password. The page format depends on Unity's current English desktop layout.
 
+## Preview and import a Fab library
+
+1. Open [Fab My Library](https://www.fab.com/library) in Brave or Chrome and sign in directly with Epic. Scroll until the products and artwork you want are loaded. Press **Ctrl S** and select **Webpage, Single File (.mhtml)**. Store saved pages privately outside this project.
+2. Choose **Add assets → Fab library → Preview pages**. Select one or more snapshots. The limit is 128 MB per page and 256 MB per batch. For a large library, use filters to save smaller groups under distinct filenames.
+3. Compare the preview against the site. Only product links embedded in the saved page are visible to the importer. A browser may omit tiles even after scrolling. If the count looks low, save smaller groups. Deselect any unrelated products. Search keeps selections outside the visible results. **Cancel** discards the preview.
+4. Choose **Import selected** to save cards, then **View Fab** to browse them. Repeat the process to update products by listing ID. Previously imported cards remain when absent from later pages. Only folder sources are checked by **Refresh sources**.
+
+This first importer reads names, seller information, links and supported embedded images. It does not download packages or infer usage rights, local availability or engine compatibility. Missing artwork can be added in Edit. Older purchases that appear only in the Epic Games Launcher require separate handling. See the [Epic guide to Fab and legacy purchases](https://dev.epicgames.com/documentation/fab/purchasing-and-downloading-assets-in-fab). Page markup may change over time.
+
 ## Browse by type and tags
 
 Open **Tags** to search the tags on the current results. Check multiple tags to require all of them. For example, combine **Fantasy** and **Low Poly**, then choose **Environment** under Asset types. Counts show how many of the current results have each tag. Remove one selected tag with its × or use **Clear** to reset the filters. Alternate spellings such as Lowpoly and Low Poly match together.
 
 Unity products get their type from cached package categories, recognized labels or title keywords, in that order. Open a card and check **Type source** to see the evidence. Sparkles mark suggested tags for themes, styles or features. These offline rules can misread ambiguous names. They do not verify package contents, license terms or compatibility.
 
-Open **Needs review** for Unity packages with no clear type. Choose a type on the card and press **Set type**, or confirm **Package** for a mixed pack. Use **Edit** on any card to correct its type or tags. Your edits persist across refreshes. **Use automatic type** removes a manual Unity type override. Editing the tag list replaces the whole list with your selection. You can browse existing purchases immediately without importing the pages again.
+Fab products use the same title and theme rules. Open **Needs review** for store packages with no clear type. Choose a type on the card and press **Set type**, or confirm **Package** for a mixed pack. Use **Edit** on any card to correct its type or tags. Your edits persist across refreshes. **Use automatic type** removes a manual store type override. Editing the tag list replaces the whole list with your selection. You can browse existing purchases immediately without importing the pages again.
 
 ## Previews and limits
 
@@ -58,7 +67,7 @@ For a browser-only demo run `npm.cmd run dev`. The web page has no native file a
 ```powershell
 npm.cmd test
 npm.cmd run test:ui
-cargo test --manifest-path src-tauri/Cargo.toml --release --test import --test account
+cargo test --manifest-path src-tauri/Cargo.toml --release --test import --test account --test fab
 npm.cmd run package
 ```
 

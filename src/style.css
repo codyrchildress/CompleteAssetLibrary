@@ -1232,3 +1232,83 @@ dialog .error {
 .navigation {
   scrollbar-color: #3a3a47 transparent;
 }
+
+.option > .fab {
+  font-size: 17px;
+  width: 23px;
+  letter-spacing: -1.5px;
+}
+.fabPreview .search {
+  width: 100%;
+  margin: 14px 0 10px;
+}
+.fabTools,
+.fabList label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.fabTools {
+  margin: 12px 0;
+}
+.fabTools span {
+  margin-right: auto;
+}
+.fabTools button {
+  color: var(--purple);
+}
+.fabList {
+  max-height: min(34vh, 320px);
+  overflow-y: auto;
+  border: 1px solid #34353e;
+  background: #16171b;
+  border-radius: 8px;
+  margin-bottom: 12px;
+}
+.fabList label {
+  padding: 10px;
+  cursor: pointer;
+}
+.fabList label + label {
+  border-top: 1px solid var(--line);
+}
+.fabList label:hover {
+  background: #ffffff08;
+}
+.fabList input {
+  accent-color: var(--purple);
+  margin: 0;
+}
+.fabList label > span {
+  flex: 1;
+  min-width: 0;
+}
+.fabList strong,
+.fabList small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+}
+.fabList strong {
+  color: #f0eef8;
+  font-weight: 550;
+  font-size: 13px;
+  margin-bottom: 3px;
+}
+.fabList label > small {
+  color: #c7b3ff;
+  font-size: 11px;
+}
+.fabList p {
+  padding: 12px;
+}
+.fabPreview > p + p {
+  margin-top: 6px;
+}
+.fabPreview .primary:disabled {
+  cursor: default;
+}

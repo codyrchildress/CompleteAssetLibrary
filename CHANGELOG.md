@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0 · December 15, 2026
+
+Adds a local preview and selective importer for saved Fab My Library pages. Imported listings use stable Fab IDs, embedded covers when available, and shared type and theme rules. Repeat imports preserve edits. Folder refresh remains separate.
+
 ## 0.3.0 · December 15, 2026
 
 Classify existing and newly imported Unity products offline using package metadata, labels and title keywords. Adds Shader, UI and Template types, suggested tags, type sources and a review list. Search and combine tags with live counts across the library. Correct a type or restore automatic classification without changing the source files.

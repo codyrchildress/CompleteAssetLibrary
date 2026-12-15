@@ -19,6 +19,7 @@ export type Asset = {
   format?: string;
   version?: string;
   productId?: string;
+  fabId?: string;
   unityAccount?: boolean;
   unityHidden?: boolean;
   accountCover?: string;
@@ -157,6 +158,7 @@ export function filter(items: Asset[], f: Filters, sort: string) {
       a.notes,
       a.path,
       a.productId,
+      a.fabId,
       a.purchaseDate,
       a.storeVersion,
       ...(a.tags || []),

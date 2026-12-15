@@ -1,6 +1,6 @@
 {
   "productName": "Complete Asset Library",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "identifier": "com.completeassetlibrary.desktop",
   "build": {
     "beforeDevCommand": "npm run dev",
