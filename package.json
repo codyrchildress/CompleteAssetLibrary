@@ -1,0 +1,32 @@
+{
+  "name": "complete-asset-library",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 1420 --strictPort",
+    "build": "tsc --noEmit && vite build",
+    "tauri": "tauri",
+    "desktop": "tauri dev",
+    "test:ui": "playwright test",
+    "test": "tsx --test tests/*.test.ts",
+    "package": "tauri build --no-bundle"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2",
+    "@fontsource-variable/inter": "^5",
+    "lucide-react": "^0.552.0",
+    "react": "^19",
+    "react-dom": "^19"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "vite": "^7",
+    "typescript": "^5.9",
+    "tsx": "^4",
+    "prettier": "^3",
+    "@playwright/test": "^1"
+  }
+}
