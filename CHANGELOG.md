@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0 · December 19, 2026
+
+Adds **Scan Fab library**. Sign in through the dedicated Fab window, let the app scroll through My Library, then review unique products and available covers. You can cancel, stop early or import a selection. The preview warns when a scan stops early or differs from a visible Fab total. The saved-page importer remains available.
+
 ## 0.4.0 · December 15, 2026
 
 Adds a local preview and selective importer for saved Fab My Library pages. Imported listings use stable Fab IDs, embedded covers when available, and shared type and theme rules. Repeat imports preserve edits. Folder refresh remains separate.

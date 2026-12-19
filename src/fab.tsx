@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { ExternalLink, FileUp, LoaderCircle, Search } from "lucide-react";
+import { useRef, useState } from "react";
+import { FileUp, LoaderCircle, Search, ScanLine } from "lucide-react";
 import { Kind, Modal } from "./components";
 import { type Library } from "./model";
 
@@ -10,7 +10,29 @@ type Candidate = {
   kind: string;
   existing: boolean;
 };
+type ScanStatus = {
+  token: number;
+  count: number;
+  total: number | null;
+  covers: number;
+  stage: string;
+};
+const scanning: Record<string, string> = {
+  waiting: "Waiting for Fab sign-in",
+  loading: "Waiting for product tiles",
+  scanning: "Scanning My Library",
+  checking: "Checking for more products",
+};
+const stopped: Record<string, string> = {
+  stalled: "Fab stopped loading.",
+  limit: "The scan reached its product limit.",
+  closed: "The Fab window closed.",
+  interrupted: "The library page was interrupted.",
+  stopped: "You ended the scan early.",
+};
+
 type Preview = {
+  scan?: ScanStatus;
   token: number;
   pages: number;
   items: Candidate[];
@@ -38,6 +60,8 @@ export function FabImport({
   const [result, setResult] = useState<Result | null>(null);
   const [busy, working] = useState("");
   const [error, report] = useState("");
+  const [scan, setScan] = useState<ScanStatus | null>(null);
+  const request = useRef<"cancel" | "close" | "finish" | null>(null);
   const visible =
     preview?.items.filter((a) =>
       [a.name, a.publisher, a.kind]
@@ -54,15 +78,57 @@ export function FabImport({
       else next.delete(a.id);
     select(next);
   }
+  function review(batch: Preview) {
+    setPreview(batch);
+    select(new Set(batch.items.map((a) => a.id)));
+    search("");
+  }
+  async function startScan() {
+    report("");
+    working("Opening Fab");
+    request.current = null;
+    let token: number | undefined;
+    const canceled = () =>
+      request.current === "cancel" || request.current === "close";
+    try {
+      const initial = await call<ScanStatus>("fabLiveStart");
+      token = initial.token;
+      setScan(initial);
+      working("");
+      // Serialize page reads and cancel/finish requests, including a late preview.
+      for (;;) {
+        await new Promise((resolve) => setTimeout(resolve, 600));
+        if (canceled()) {
+          await call("fabLiveCancel", { token });
+          break;
+        }
+        const next = await call<ScanStatus | { preview: Preview }>(
+          request.current === "finish" ? "fabLiveFinish" : "fabLivePoll",
+          { token },
+        );
+        if ("preview" in next) {
+          if (canceled()) await call("fabCancel", { token });
+          else review(next.preview);
+          break;
+        }
+        setScan(next);
+      }
+    } catch (e) {
+      if (token !== undefined)
+        await call("fabLiveCancel", { token }).catch(() => {});
+      if (!canceled()) report(String(e));
+    } finally {
+      setScan(null);
+      working("");
+      if (request.current === "close") close();
+    }
+  }
   async function choose() {
     report("");
     working("Reading saved pages");
     try {
       const batch = await call<Preview | null>("fabPreview");
-      if (!batch) return;
-      setPreview(batch);
-      select(new Set(batch.items.map((a) => a.id)));
-      search("");
+      if (batch) review(batch);
     } catch (e) {
       report(String(e));
     } finally {
@@ -70,6 +136,10 @@ export function FabImport({
     }
   }
   async function exit(toMenu = false) {
+    if (scan) {
+      request.current = "close";
+      return;
+    }
     if (busy) return;
     if (preview)
       await call("fabCancel", { token: preview.token }).catch(() => {});
@@ -101,7 +171,9 @@ export function FabImport({
           ? "Fab import complete"
           : preview
             ? "Review Fab products"
-            : "Import Fab My Library"
+            : scan
+              ? "Scanning Fab library"
+              : "Import Fab library"
       }
       close={() => exit()}
     >
@@ -119,8 +191,8 @@ export function FabImport({
       {result ? (
         <>
           <p>
-            Saved the selected products. Imports only cover listings captured in
-            the saved pages.
+            Saved the selected products. Other products in your library are
+            unchanged.
           </p>
           <dl>
             {Object.entries({
@@ -156,7 +228,14 @@ export function FabImport({
               {preview.items.length} unique{" "}
               {preview.items.length === 1 ? "product" : "products"}
             </strong>{" "}
-            from {preview.pages} saved {preview.pages === 1 ? "page" : "pages"}.
+            {preview.scan ? (
+              <>· {preview.scan.covers} with cover art.</>
+            ) : (
+              <>
+                from {preview.pages} saved{" "}
+                {preview.pages === 1 ? "page" : "pages"}.
+              </>
+            )}
             {!!preview.duplicates && (
               <>
                 {" "}
@@ -172,6 +251,19 @@ export function FabImport({
               </>
             )}
           </p>
+          {preview.scan &&
+            (preview.scan.stage !== "end" ||
+              (preview.scan.total !== null &&
+                preview.scan.total !== preview.items.length)) && (
+              <p role="alert" className="fabWarning">
+                {stopped[preview.scan.stage]}{" "}
+                {preview.scan.total !== null &&
+                  preview.scan.total !== preview.items.length && (
+                    <>Fab reported {preview.scan.total} products. </>
+                  )}
+                This preview may be incomplete.
+              </p>
+            )}
           <p>
             Check the names and count against My Library. Only checked products
             will be saved. Searching keeps your selection.
@@ -228,47 +320,82 @@ export function FabImport({
             </button>
           </div>
         </div>
+      ) : scan ? (
+        <>
+          <div className="fabProgress" role="status">
+            <LoaderCircle className="spin" />
+            <div>
+              <strong>{scanning[scan.stage]}…</strong>
+              <span>
+                {scan.count}
+                {scan.total !== null && <> of {scan.total}</>} products found ·{" "}
+                {scan.covers} covers
+              </span>
+            </div>
+          </div>
+          <p>
+            {scan.count
+              ? "Leave My Library open while it scrolls. The preview will open automatically. You can also stop early and review the products found so far."
+              : "Sign in with Epic if asked and open My Library in the Fab window. Scanning starts when the products appear. Clear any filters to include everything."}
+          </p>
+          <div className="actions">
+            <button
+              onClick={() => {
+                request.current = "cancel";
+              }}
+            >
+              Cancel scan
+            </button>
+            <button
+              onClick={() =>
+                call("fabLiveFocus", { token: scan.token }).catch((e) =>
+                  report(String(e)),
+                )
+              }
+            >
+              Show Fab
+            </button>
+            <button
+              className="primary"
+              disabled={!scan.count}
+              onClick={() => {
+                request.current = "finish";
+              }}
+            >
+              Review now
+            </button>
+          </div>
+        </>
       ) : (
         <>
           <p>
-            Bring your Fab products, store links and available cover art into
-            this library. Your Epic sign-in stays in your browser.
+            Collect products, store links and available cover art from My
+            Library. Review the results before saving anything.
           </p>
           <ol className="unitySteps">
+            <li>Sign in with Epic in the separate Fab window if asked.</li>
             <li>
-              <button
-                className="textLink"
-                onClick={() =>
-                  call("url", { url: "https://www.fab.com/library" }).catch(
-                    (e) => report(String(e)),
-                  )
-                }
-              >
-                Open My Library <ExternalLink />
-              </button>{" "}
-              and sign in to Fab.
-            </li>
-            <li>
-              Scroll to load the products you want. In Brave or Chrome press{" "}
-              <kbd>Ctrl S</kbd> and choose{" "}
-              <strong>Webpage, Single File (.mhtml)</strong>.
-            </li>
-            <li>
-              For large libraries, save smaller filtered groups with different
-              names. Preview one or more pages together.
+              Leave My Library open with filters cleared. The app scrolls and
+              loads more products automatically.
             </li>
           </ol>
           <p>
-            Only saved tiles can be read. Launcher-only purchases may be absent.
-            Keep snapshots private. Repeated imports match by Fab listing ID.
+            Fab may remember your sign-in on this computer. Purchases visible
+            only in the Epic Games Launcher won’t appear.
           </p>
           <div className="actions">
             <button onClick={() => exit(true)} disabled={!!busy}>
               Back
             </button>
-            <button className="primary" disabled={!!busy} onClick={choose}>
-              <FileUp />
-              Preview pages
+            <button
+              title="Choose saved Fab My Library pages (.mhtml)"
+              disabled={!!busy}
+              onClick={choose}
+            >
+              <FileUp /> Preview pages
+            </button>
+            <button className="primary" disabled={!!busy} onClick={startScan}>
+              <ScanLine /> Scan Fab library
             </button>
           </div>
         </>

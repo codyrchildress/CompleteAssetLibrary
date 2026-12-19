@@ -33,6 +33,9 @@ fn cover_path(home: &Path, file: &str) -> Result<PathBuf> {
     Ok(home.join("covers").join(file))
 }
 fn run(app: AppHandle, action: &str, p: Value) -> Result<Value> {
+    if action.starts_with("fabLive") {
+        return fab::live::run(&app, action, &p);
+    }
     let home = app.path().app_local_data_dir()?;
     let mut db = catalog::open(&home)?;
     let id = p["id"].as_str().unwrap_or("");
@@ -95,7 +98,7 @@ fn run(app: AppHandle, action: &str, p: Value) -> Result<Value> {
                 if action == "fabCancel" {
                     return Ok(Value::Null);
                 }
-                bail!("Preview expired. Select your Fab pages again.")
+                bail!("Preview expired. Open Fab and try again.")
             };
             let result = if action == "fabImport" {
                 let ids: Vec<String> = serde_json::from_value(p["ids"].clone())?;
@@ -232,7 +235,15 @@ fn run(app: AppHandle, action: &str, p: Value) -> Result<Value> {
 }
 
 #[tauri::command]
-async fn library(app: AppHandle, action: String, p: Value) -> Result<Value, String> {
+async fn library(
+    window: tauri::WebviewWindow,
+    app: AppHandle,
+    action: String,
+    p: Value,
+) -> Result<Value, String> {
+    if window.label() != "main" {
+        return Err("Only the library window can use these commands.".into());
+    }
     tauri::async_runtime::spawn_blocking(move || run(app, &action, p).map_err(|e| format!("{e:#}")))
         .await
         .map_err(|e| e.to_string())?
@@ -240,6 +251,7 @@ async fn library(app: AppHandle, action: String, p: Value) -> Result<Value, Stri
 fn main() {
     tauri::Builder::default()
         .manage(fab::Pending::default())
+        .manage(fab::live::State::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![library])

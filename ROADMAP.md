@@ -22,6 +22,11 @@
 - [x] Read saved library pages, preview products, select listings and update cards by Fab listing ID.
 - [x] Check duplicate handling, edit preservation, embedded art and cross-store search with fixtures.
 
+## 0.5 · Automatic Fab scan
+
+- [x] Scan the Fab library across scrolls and page changes with a separate Epic sign-in window.
+- [x] Show progress, allow early review or cancellation, and flag mismatched counts before import.
+
 ## Next · Import more of the library
 
 - [ ] Check coverage on a signed-in Fab library and compare legacy Unreal Marketplace purchases with launcher availability.

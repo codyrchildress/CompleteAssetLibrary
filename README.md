@@ -5,7 +5,7 @@ A Windows desktop catalog for game assets. Browse Fab and Unity account purchase
 ## Start here
 
 1. Open **Complete Asset Library.exe** in the project folder. A fresh Windows account starts with an empty library.
-2. Choose **Add assets → Unity account** or **Add assets → Fab library** for saved account pages. Use **Add assets → Unity download cache** to index the standard downloaded package cache. Choose the custom cache option if you moved it. Use **Local folder** for recordings, models, textures, archives or other libraries. Pick the parent once. Nested or overlapping sources are rejected.
+2. Choose **Add assets → Fab library** to scan My Library, or **Add assets → Unity account** for saved Unity pages. Use **Add assets → Unity download cache** to index the standard downloaded package cache. Choose the custom cache option if you moved it. Use **Local folder** for recordings, models, textures, archives or other libraries. Pick the parent once. Nested or overlapping sources are rejected.
 3. Choose **Manual entry** for purchases elsewhere or products you haven’t downloaded. Type any source name and add a link, artwork and tags. Unity cache indexing does not sign in or enumerate online entitlements.
 4. Press **Ctrl K** and search across names, tags, publishers, categories, file paths, formats, collections and notes. Words can match different fields. Filter by type, tags or availability. Recently added covers the last 30 days. The slider changes card size.
 5. Open a card to inspect details, show its file in Explorer, follow a listing, edit metadata, or add it to a collection. Click a collection’s pencil to rename or remove it. Mark favorites with the heart.
@@ -22,14 +22,16 @@ Import updated pages to add new purchases and update metadata. A folder refresh 
 
 Keep archives private and outside the source repository. They may contain personal account details. The app does not need them for browsing once an import succeeds. It stores product fields, labels, and thumbnails and never requests a password. The page format depends on Unity's current English desktop layout.
 
-## Preview and import a Fab library
+## Scan and import a Fab library
 
-1. Open [Fab My Library](https://www.fab.com/library) in Brave or Chrome and sign in directly with Epic. Scroll until the products and artwork you want are loaded. Press **Ctrl S** and select **Webpage, Single File (.mhtml)**. Store saved pages privately outside this project.
-2. Choose **Add assets → Fab library → Preview pages**. Select one or more snapshots. The limit is 128 MB per page and 256 MB per batch. For a large library, use filters to save smaller groups under distinct filenames.
-3. Compare the preview against the site. Only product links embedded in the saved page are visible to the importer. A browser may omit tiles even after scrolling. If the count looks low, save smaller groups. Deselect any unrelated products. Search keeps selections outside the visible results. **Cancel** discards the preview.
-4. Choose **Import selected** to save cards, then **View Fab** to browse them. Repeat the process to update products by listing ID. Previously imported cards remain when absent from later pages. Only folder sources are checked by **Refresh sources**.
+1. Choose **Add assets → Fab library → Scan Fab library**. Sign in with Epic if asked in the separate Fab window. It uses its own WebView2 profile under `%LOCALAPPDATA%\com.completeassetlibrary.desktop\FabBrowser` and may remember the session. Use the direct Epic sign-in if an external provider cannot open.
+2. Leave [My Library](https://www.fab.com/library) open with filters cleared. The app reads loaded product cards, scrolls, and follows recognized English load-more or next-page controls. The main window shows progress. **Cancel scan** discards the scan. **Review now** previews what has loaded so far.
+3. Check the count and names against Fab. The scan stops after a quiet period at the bottom. A slow connection, filtering, changes to Fab or an interrupted session can leave gaps. The preview flags early stops and discrepancies when Fab exposes a total. Clear unwanted selections. Searching keeps selections outside the visible results. **Cancel** discards the preview.
+4. Choose **Import selected** to save cards, then **View Fab** to browse them. Scan again to update by listing ID. Previously imported cards and manual edits are retained. **Refresh sources** only checks folders.
 
-This first importer reads names, seller information, links and supported embedded images. It does not download packages or infer usage rights, local availability or engine compatibility. Missing artwork can be added in Edit. Older purchases that appear only in the Epic Games Launcher require separate handling. See the [Epic guide to Fab and legacy purchases](https://dev.epicgames.com/documentation/fab/purchasing-and-downloading-assets-in-fab). Page markup may change over time.
+If you have saved pages, **Preview pages** accepts private Brave or Chrome **Webpage, Single File (.mhtml)** snapshots of My Library. Keep them outside the project. The importer reads only product tiles in the selected files, up to 128 MB each and 256 MB per batch.
+
+The importer reads names, seller information, links and available cover images. It does not download packages or infer usage rights, local availability or engine compatibility. Missing artwork can be added in Edit. Older purchases that appear only in the Epic Games Launcher require separate handling. See the [Epic guide to Fab and legacy purchases](https://dev.epicgames.com/documentation/fab/purchasing-and-downloading-assets-in-fab). Page markup may change over time.
 
 ## Browse by type and tags
 

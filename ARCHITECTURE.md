@@ -20,9 +20,13 @@ Each product has a rootless record keyed by `unity:<product ID>`. The catalog pr
 
 The offline example accepts an explicit catalog directory followed by one or more archive paths. Use a temporary database for tests. Never use private exports as committed fixtures.
 
-## Fab library snapshots
+## Fab library scan and snapshots
 
-`src-tauri/src/fab.rs` reads the main HTML part of MHTML snapshots saved from the Fab library. It checks the origin and route, resolves listing links, validates UUIDs and builds canonical HTTPS links. It looks for the seller and artwork within one listing at a time. Only embedded image parts are read. The importer never runs page scripts or requests remote images.
+`src-tauri/src/fab/live.rs` opens a dedicated WebView2 profile for Fab and Epic. Only the main app window can invoke the library command. Navigation is restricted to HTTPS Fab and Epic Games hosts. For each sequential UI poll the worker checks the library URL and evaluates the fixed `src-tauri/src/fab_scan.js` reader, which independently checks the origin and path. It collects rendered product tiles before scrolling, advances recognized pagination controls, and samples public media.fab.com images anonymously. It does not read login fields or cookies. The separate browser profile may retain cookies and browsing data.
+
+Native state validates listing IDs, rebuilds canonical links and merges tiles across page changes. Each step carries at most 100 listings and 12 JPEG previews. The session limits are 100,000 products and approximately 192 MiB of covers. A quiet bottom for 12 seconds ends the scan. Interrupted or stalled scans with products can still be reviewed. A visible site count is advisory. Neither a settled page nor a matching count proves ownership or completeness. Cancellation releases the in-memory batch. Finishing passes the batch to the shared Fab preview.
+
+`src-tauri/src/fab.rs` reads the main HTML part of MHTML snapshots saved from the Fab library. It checks the origin and route, resolves listing links, validates UUIDs and builds canonical HTTPS links. It looks for the seller and artwork within one listing at a time. Only embedded image parts are read. The offline reader never runs page scripts or requests remote images.
 
 The native bridge holds one pending batch in memory and gives the UI a preview token and a list of candidates. The user selects from those IDs. A mismatched token or unknown ID fails before writing. Cancel drops the batch. Confirm decodes supported covers with the same bounds as Unity and upserts the selected records in one transaction. As with Unity, a failed transaction can leave unreferenced image files. The rootless key `fab:<UUID>` and `fabId` field keep these cards separate from Unity package joins, manually entered records and ordinary files. An update preserves the original date, earlier art and seller when missing, and the entire edit overlay.
 

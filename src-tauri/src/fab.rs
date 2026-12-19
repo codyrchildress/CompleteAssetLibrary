@@ -1,4 +1,6 @@
-//! Offline Fab My Library snapshots. No network, script execution or login state.
+//! Fab product preview and import for live scans and offline snapshots.
+#[path = "fab/live.rs"]
+pub mod live;
 use crate::catalog;
 use anyhow::{ensure, Context, Result};
 use mailparse::MailHeaderMap;
@@ -32,6 +34,16 @@ pub struct Batch {
 struct Product {
     record: Value,
     cover: Option<Arc<Vec<u8>>>,
+}
+
+impl Product {
+    fn new(id: &str, name: &str, publisher: &str) -> Self {
+        Self {
+            record: json!({"fabId":id,"name":name,"publisher":publisher,"source":"Fab","kind":"Package","tags":[],
+                "url":format!("https://www.fab.com/listings/{id}")}),
+            cover: None,
+        }
+    }
 }
 
 fn fab_url(url: &Url) -> bool {
@@ -190,11 +202,7 @@ fn read_page(batch: &mut Batch, path: &Path, bytes_left: &mut u64) -> Result<()>
         }
         recognized += 1;
         let key = format!("fab:{id}");
-        let mut product = Product {
-            record: json!({"fabId":id,"name":name,"publisher":publisher,"source":"Fab","kind":"Package","tags":[],
-                "url":format!("https://www.fab.com/listings/{id}")}),
-            cover: None,
-        };
+        let mut product = Product::new(&id, &name, &publisher);
         if let Some(old) = batch.products.remove(&key) {
             batch.repeated += 1;
             if publisher.is_empty() {
@@ -230,18 +238,22 @@ fn read_page(batch: &mut Batch, path: &Path, bytes_left: &mut u64) -> Result<()>
 }
 
 impl Batch {
+    fn empty(files: usize) -> Self {
+        Self {
+            token: NEXT_BATCH.fetch_add(1, Ordering::Relaxed),
+            files,
+            repeated: 0,
+            skipped: 0,
+            products: BTreeMap::new(),
+        }
+    }
+
     pub fn read(paths: &[PathBuf]) -> Result<Self> {
         ensure!(
             !paths.is_empty(),
             "Select at least one Fab My Library page."
         );
-        let mut batch = Self {
-            token: NEXT_BATCH.fetch_add(1, Ordering::Relaxed),
-            files: paths.len(),
-            repeated: 0,
-            skipped: 0,
-            products: BTreeMap::new(),
-        };
+        let mut batch = Self::empty(paths.len());
         let mut remaining = 256 * MB;
         for path in paths {
             read_page(&mut batch, path, &mut remaining).with_context(|| {

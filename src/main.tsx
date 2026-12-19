@@ -978,7 +978,7 @@ function App() {
                   {option(
                     <SourceIcon source="Fab" />,
                     "Fab library",
-                    "Preview saved My Library pages and choose which products to import.",
+                    "Scan My Library automatically and review products before importing.",
                     () => show("fab"),
                   )}
                   {option(
@@ -1040,7 +1040,7 @@ function App() {
                     {assets.filter((a) => a.fabId).length} imported products
                   </p>
                   <button className="textLink" onClick={() => show("fab")}>
-                    Preview saved Fab pages…
+                    Scan or update Fab library…
                   </button>
                   <h4>Indexed folders</h4>
                   {!roots.length && <p>No folders connected.</p>}
@@ -1093,7 +1093,7 @@ function App() {
               >
                 Reset grid size and view
               </button>
-              <p className="version">Complete Asset Library · v0.4.0</p>
+              <p className="version">Complete Asset Library · v0.5.0</p>
             </>
           )}
           {modal === "delete" && (

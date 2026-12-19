@@ -1312,3 +1312,32 @@ dialog .error {
 .fabPreview .primary:disabled {
   cursor: default;
 }
+.fabProgress {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: #24232f;
+  border: 1px solid #403952;
+  padding: 16px;
+  border-radius: 10px;
+  margin: 0 0 14px;
+  font-size: 14px;
+}
+.fabProgress svg {
+  color: var(--purple);
+  width: 20px;
+  height: 20px;
+}
+.fabProgress span {
+  display: block;
+  color: #bcb6ce;
+  font-variant-numeric: tabular-nums;
+  margin-top: 5px;
+  font-size: 13px;
+}
+.fabPreview .fabWarning {
+  color: #ffd6a1;
+  padding: 8px 12px;
+  border-left: 2px solid #ebb574;
+  background: #efa84a0e;
+}
