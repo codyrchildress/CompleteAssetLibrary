@@ -19,6 +19,7 @@ struct Scan {
     batch: Batch,
     total: Option<u64>,
     covers: usize,
+    art_status: String,
     bytes: usize,
     position: (i64, i64, String),
     last_change: Instant,
@@ -33,6 +34,7 @@ impl Scan {
             batch: Batch::empty(0),
             total: None,
             covers: 0,
+            art_status: String::new(),
             bytes: 0,
             position: Default::default(),
             last_change: now,
@@ -45,7 +47,7 @@ impl Scan {
         format!("fab-scan-{}", self.batch.token)
     }
     fn status(&self, stage: &str) -> Value {
-        json!({"token":self.batch.token,"count":self.batch.products.len(),"covers":self.covers,"total":self.total,"stage":stage})
+        json!({"token":self.batch.token,"count":self.batch.products.len(),"covers":self.covers,"total":self.total,"stage":stage,"artStatus":self.art_status})
     }
     fn collect(&mut self, step: &Value, now: Instant) -> Result<Option<&'static str>> {
         let rows = step["rows"]
@@ -59,6 +61,13 @@ impl Scan {
             "Fab sent an oversized result"
         );
         let before = self.batch.products.len();
+        let before_covers = self.covers;
+        self.art_status = step["artStatus"]
+            .as_str()
+            .unwrap_or_default()
+            .chars()
+            .take(180)
+            .collect();
         for row in rows {
             let id = row["id"].as_str().unwrap_or_default();
             let name = row["name"].as_str().unwrap_or_default().trim();
@@ -78,7 +87,7 @@ impl Scan {
             self.batch
                 .products
                 .entry(format!("fab:{id}"))
-                .or_insert_with(|| Product::new(id, name, publisher));
+                .or_insert_with(|| Product::new(id, name, publisher, row["libraryAsset"] == true));
         }
         for item in covers {
             let Some(id) = item["id"].as_str() else {
@@ -119,7 +128,10 @@ impl Scan {
                 .take(36)
                 .collect(),
         );
-        if self.batch.products.len() != before || position != self.position {
+        if self.batch.products.len() != before
+            || self.covers != before_covers
+            || position != self.position
+        {
             self.last_change = now;
             self.bottom_since = None;
         }
@@ -180,6 +192,46 @@ fn step(window: &WebviewWindow) -> Result<Option<Value>> {
     Ok(Some(serde_json::from_str(&s)?))
 }
 
+fn fab_window(app: &AppHandle, label: &str, url: Url, title: &str) -> Result<()> {
+    let main = app
+        .get_webview_window("main")
+        .context("Library window unavailable")?;
+    WebviewWindowBuilder::new(app, label, WebviewUrl::External(url))
+        .title(title)
+        .inner_size(1080., 780.)
+        .data_directory(app.path().app_local_data_dir()?.join("FabBrowser"))
+        .on_navigation(allowed)
+        .on_new_window(|url, _| {
+            if allowed(&url) {
+                tauri::webview::NewWindowResponse::Allow
+            } else {
+                tauri::webview::NewWindowResponse::Deny
+            }
+        })
+        .parent(&main)?
+        .build()?;
+    Ok(())
+}
+
+// A library-only link needs the user's Epic session. Do not run the scanner
+// in this view and never take an arbitrary URL from a product or the UI.
+pub fn open_product(app: &AppHandle, id: &str) -> Result<()> {
+    let uuid = Uuid::try_parse(id)?;
+    ensure!(!uuid.is_nil() && uuid.to_string() == id, "Invalid Fab ID");
+    let label = format!("fab-product-{uuid}");
+    if let Some(w) = app.get_webview_window(&label) {
+        w.unminimize()?;
+        w.set_focus()?;
+        return Ok(());
+    }
+    fab_window(
+        app,
+        &label,
+        Url::parse(&format!("{LIBRARY}/assets/{uuid}"))?,
+        "Fab · My Library",
+    )
+}
+
 pub fn run(app: &AppHandle, action: &str, p: &Value) -> Result<Value> {
     let state = app.state::<State>();
     let mut current = state
@@ -193,27 +245,12 @@ pub fn run(app: &AppHandle, action: &str, p: &Value) -> Result<Value> {
             }
         }
         let scan = Scan::new();
-        let main = app
-            .get_webview_window("main")
-            .context("Library window unavailable")?;
-        WebviewWindowBuilder::new(
+        fab_window(
             app,
-            scan.label(),
-            WebviewUrl::External(Url::parse(LIBRARY)?),
-        )
-        .title("Fab · Sign in to scan My Library")
-        .inner_size(1080., 780.)
-        .data_directory(app.path().app_local_data_dir()?.join("FabBrowser"))
-        .on_navigation(allowed)
-        .on_new_window(|url, _| {
-            if allowed(&url) {
-                tauri::webview::NewWindowResponse::Allow
-            } else {
-                tauri::webview::NewWindowResponse::Deny
-            }
-        })
-        .parent(&main)?
-        .build()?;
+            &scan.label(),
+            Url::parse(LIBRARY)?,
+            "Fab · Sign in to scan My Library",
+        )?;
         let result = scan.status("waiting");
         *current = Some(scan);
         return Ok(result);

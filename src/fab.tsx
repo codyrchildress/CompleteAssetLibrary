@@ -16,6 +16,7 @@ type ScanStatus = {
   total: number | null;
   covers: number;
   stage: string;
+  artStatus?: string;
 };
 const scanning: Record<string, string> = {
   waiting: "Waiting for Fab sign-in",
@@ -35,11 +36,19 @@ type Preview = {
   scan?: ScanStatus;
   token: number;
   pages: number;
+  absent?: number;
   items: Candidate[];
   duplicates: number;
   skipped: number;
 };
-type Result = { count: number; added: number; covers: number };
+type Result = {
+  count: number;
+  added: number;
+  covers: number;
+  recovered?: number;
+  absent?: number;
+  scan?: ScanStatus;
+};
 
 export function FabImport({
   call,
@@ -52,7 +61,7 @@ export function FabImport({
   close: () => void;
   back: () => void;
   loaded: (lib: Library) => void;
-  view: () => void;
+  view: (missing?: boolean) => void;
 }) {
   const [preview, setPreview] = useState<Preview | null>(null);
   const [selected, select] = useState(new Set<string>());
@@ -97,7 +106,7 @@ export function FabImport({
       working("");
       // Serialize page reads and cancel/finish requests, including a late preview.
       for (;;) {
-        await new Promise((resolve) => setTimeout(resolve, 600));
+        await new Promise((resolve) => setTimeout(resolve, 340));
         if (canceled()) {
           await call("fabLiveCancel", { token });
           break;
@@ -155,7 +164,7 @@ export function FabImport({
         token: preview.token,
         ids: [...selected],
       });
-      setResult(data);
+      setResult({ ...data, absent: preview.absent, scan: preview.scan });
       setPreview(null);
       loaded(await call<Library>("load"));
     } catch (e) {
@@ -200,6 +209,9 @@ export function FabImport({
               "Updated products": result.count - result.added,
               "Products with cover art": result.covers,
               "Missing cover art": result.count - result.covers,
+              "Covers restored": result.recovered ?? 0,
+              "Previously saved products missing from preview":
+                result.absent ?? 0,
             }).map(([label, value]) => (
               <div key={label}>
                 <dt>{label}</dt>
@@ -207,6 +219,7 @@ export function FabImport({
               </div>
             ))}
           </dl>
+          {result.scan && <Coverage scan={result.scan} />}
           <div className="actions">
             <button
               onClick={() => {
@@ -216,7 +229,16 @@ export function FabImport({
             >
               Import more
             </button>
-            <button className="primary" disabled={!!busy} onClick={view}>
+            {result.count > result.covers && (
+              <button onClick={() => view(true)} disabled={!!busy}>
+                Missing covers
+              </button>
+            )}
+            <button
+              className="primary"
+              disabled={!!busy}
+              onClick={() => view()}
+            >
               View Fab
             </button>
           </div>
@@ -251,22 +273,16 @@ export function FabImport({
               </>
             )}
           </p>
-          {preview.scan &&
-            (preview.scan.stage !== "end" ||
-              (preview.scan.total !== null &&
-                preview.scan.total !== preview.items.length)) && (
-              <p role="alert" className="fabWarning">
-                {stopped[preview.scan.stage]}{" "}
-                {preview.scan.total !== null &&
-                  preview.scan.total !== preview.items.length && (
-                    <>Fab reported {preview.scan.total} products. </>
-                  )}
-                This preview may be incomplete.
-              </p>
-            )}
+          {preview.scan && <Coverage scan={preview.scan} />}
+          {!!preview.absent && (
+            <p className="fabWarning">
+              {preview.absent} previously saved Fab{" "}
+              {preview.absent === 1 ? "product is" : "products are"} absent from
+              this preview. These will stay in your library.
+            </p>
+          )}
           <p>
-            Check the names and count against My Library. Only checked products
-            will be saved. Searching keeps your selection.
+            Only checked products will be saved. Searching keeps your selection.
           </p>
           <div className="search">
             <Search />
@@ -327,10 +343,13 @@ export function FabImport({
             <div>
               <strong>{scanning[scan.stage]}…</strong>
               <span>
-                {scan.count}
-                {scan.total !== null && <> of {scan.total}</>} products found ·{" "}
+                {scan.count} {scan.count === 1 ? "product" : "products"} found ·{" "}
                 {scan.covers} covers
+                {scan.total !== null && scan.total > scan.count && (
+                  <> · {scan.total} reported by Fab</>
+                )}
               </span>
+              {scan.artStatus && <span>{scan.artStatus}</span>}
             </div>
           </div>
           <p>
@@ -401,5 +420,33 @@ export function FabImport({
         </>
       )}
     </Modal>
+  );
+}
+function Coverage({ scan }: { scan: ScanStatus }) {
+  const gap = scan.total === null ? null : scan.total - scan.count;
+  return (
+    <>
+      {scan.stage !== "end" || gap !== 0 ? (
+        <p role="alert" className="fabWarning">
+          {stopped[scan.stage]}{" "}
+          {gap === null
+            ? "Fab’s total was unavailable. "
+            : gap !== 0 && (
+                <>
+                  Fab reported {scan.total} products.{" "}
+                  {gap > 0
+                    ? gap + " missing from this scan. "
+                    : "More products were found than reported. "}
+                </>
+              )}
+          The scan may be incomplete.
+        </p>
+      ) : (
+        <p className="fabMatch">
+          Matched all {scan.total} results reported by Fab.
+        </p>
+      )}
+      {scan.artStatus && <p>Cover details · {scan.artStatus}</p>}
+    </>
   );
 }

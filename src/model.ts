@@ -144,7 +144,9 @@ export function filter(items: Asset[], f: Filters, sort: string) {
       !selected.every((key) => a.tags?.some((tag) => tagKey(tag) === key))
     )
       return false;
-    if (f.status && f.status !== availability(a)) return false;
+    if (f.status === "No cover art") {
+      if (a.cover || a.autoCover || a.tile !== undefined) return false;
+    } else if (f.status && f.status !== availability(a)) return false;
     if (!words.length) return true;
     const fields = [
       a.name,

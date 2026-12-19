@@ -37,10 +37,15 @@ struct Product {
 }
 
 impl Product {
-    fn new(id: &str, name: &str, publisher: &str) -> Self {
+    fn new(id: &str, name: &str, publisher: &str, library_asset: bool) -> Self {
+        let route = if library_asset {
+            "library/assets"
+        } else {
+            "listings"
+        };
         Self {
             record: json!({"fabId":id,"name":name,"publisher":publisher,"source":"Fab","kind":"Package","tags":[],
-                "url":format!("https://www.fab.com/listings/{id}")}),
+                "url":format!("https://www.fab.com/{route}/{id}")}),
             cover: None,
         }
     }
@@ -54,17 +59,19 @@ fn fab_url(url: &Url) -> bool {
         && url.password().is_none()
 }
 
-fn listing(page: &Url, anchor: ElementRef<'_>) -> Option<String> {
+fn listing(page: &Url, anchor: ElementRef<'_>) -> Option<(String, bool)> {
     let url = page.join(anchor.attr("href")?).ok()?;
     if !fab_url(&url) {
         return None;
     }
-    let id = url
-        .path()
-        .trim_end_matches('/')
-        .strip_prefix("/listings/")?;
+    let path = url.path().trim_end_matches('/');
+    let (id, library_asset) = if let Some(id) = path.strip_prefix("/listings/") {
+        (id, false)
+    } else {
+        (path.strip_prefix("/library/assets/")?, true)
+    };
     let parsed = Uuid::try_parse(id).ok()?;
-    (id.len() == 36 && !parsed.is_nil()).then(|| parsed.to_string())
+    (id.len() == 36 && !parsed.is_nil()).then(|| (parsed.to_string(), library_asset))
 }
 
 fn label(el: ElementRef<'_>) -> String {
@@ -91,7 +98,7 @@ fn tile<'a>(
             "main" | "body" | "html" | "ul" | "ol" | "section"
         ) || parent
             .select(links)
-            .any(|other| listing(page, other).is_some_and(|other| other != id))
+            .any(|other| listing(page, other).is_some_and(|(other, _)| other != id))
         {
             break;
         }
@@ -147,7 +154,7 @@ fn read_page(batch: &mut Batch, path: &Path, bytes_left: &mut u64) -> Result<()>
         .select(&main)
         .next()
         .unwrap_or_else(|| html.root_element());
-    let links = select("a[href*='/listings/']");
+    let links = select("a[href*='/listings/'], a[href*='/library/assets/']");
     let seller = select("a[href*='/sellers/']");
     let image = select("img[src]");
     let titles = select("h2, h3, h4, [data-testid='listing-title']");
@@ -161,7 +168,7 @@ fn read_page(batch: &mut Batch, path: &Path, bytes_left: &mut u64) -> Result<()>
         }) {
             continue;
         }
-        let Some(id) = listing(&page, link) else {
+        let Some((id, library_asset)) = listing(&page, link) else {
             batch.skipped += 1;
             continue;
         };
@@ -202,7 +209,7 @@ fn read_page(batch: &mut Batch, path: &Path, bytes_left: &mut u64) -> Result<()>
         }
         recognized += 1;
         let key = format!("fab:{id}");
-        let mut product = Product::new(&id, &name, &publisher);
+        let mut product = Product::new(&id, &name, &publisher, library_asset);
         if let Some(old) = batch.products.remove(&key) {
             batch.repeated += 1;
             if publisher.is_empty() {
@@ -267,16 +274,19 @@ impl Batch {
     }
 
     pub fn preview(&self, db: &Connection) -> Result<Value> {
-        let mut exists = db.prepare("SELECT 1 FROM records WHERE id=?1")?;
+        let mut existing = db
+            .prepare("SELECT id FROM records WHERE id GLOB 'fab:*'")?
+            .query_map([], |r| r.get::<_, String>(0))?
+            .collect::<rusqlite::Result<BTreeSet<_>>>()?;
         let mut items = Vec::new();
         for (key, p) in &self.products {
             let mut v = p.record.clone();
             catalog::classify::enrich(&mut v);
-            items.push(json!({"id":key,"name":v["name"],"publisher":v["publisher"],"kind":v["kind"],"existing":exists.exists([key])?}));
+            items.push(json!({"id":key,"name":v["name"],"publisher":v["publisher"],"kind":v["kind"],"existing":existing.remove(key)}));
         }
         items.sort_by_cached_key(|v| v["name"].as_str().unwrap().to_lowercase());
         Ok(
-            json!({"token":self.token,"pages":self.files,"items":items,"duplicates":self.repeated,"skipped":self.skipped}),
+            json!({"token":self.token,"pages":self.files,"items":items,"duplicates":self.repeated,"skipped":self.skipped, "absent":existing.len()}),
         )
     }
 
@@ -288,6 +298,7 @@ impl Batch {
         );
         let mut added = 0;
         let mut covers = 0;
+        let mut recovered = 0;
         let tx = db.transaction()?;
         let date = catalog::now();
         for key in &selected {
@@ -298,13 +309,19 @@ impl Batch {
                     row.get(0)
                 })
                 .optional()?;
+            let updating = old.is_some();
             if let Some(old) = old {
                 let prev: Value = serde_json::from_str(&old)?;
                 v["added"] = prev["added"].clone();
                 if v["publisher"] == "" {
                     v["publisher"] = prev["publisher"].clone();
                 }
-                if prev["autoCover"].is_string() {
+                if prev["autoCover"].as_str().is_some_and(|file| {
+                    file.len() == 20
+                        && file.ends_with(".png")
+                        && file.bytes().take(16).all(|c| c.is_ascii_hexdigit())
+                        && home.join("covers").join(file).is_file()
+                }) {
                     v["autoCover"] = prev["autoCover"].clone();
                 }
             } else {
@@ -316,12 +333,15 @@ impl Batch {
                 .as_ref()
                 .and_then(|b| catalog::store_cover(home, b).ok())
             {
+                if updating && !v["autoCover"].is_string() {
+                    recovered += 1;
+                }
                 v["autoCover"] = json!(file);
             }
             covers += usize::from(v["autoCover"].is_string());
             tx.execute("INSERT INTO records(id,data) VALUES(?1,?2) ON CONFLICT(id) DO UPDATE SET data=excluded.data",params![key,v.to_string()])?;
         }
         tx.commit()?;
-        Ok(json!({"count":selected.len(),"added":added,"covers":covers}))
+        Ok(json!({"count":selected.len(),"added":added,"covers":covers,"recovered":recovered}))
     }
 }

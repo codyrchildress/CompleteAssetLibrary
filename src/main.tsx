@@ -677,7 +677,7 @@ function App() {
           <Select
             icon={<HardDrive />}
             label="Availability"
-            values={["On disk", "Catalog only", "Missing"]}
+            values={["On disk", "Catalog only", "Missing", "No cover art"]}
             value={f.status}
             onChange={(status) => set({ status })}
           />
@@ -858,7 +858,9 @@ function App() {
           loaded={setLib}
           back={() => show("add")}
           close={close}
-          view={() => navigate({ source: "Fab" })}
+          view={(missing = false) =>
+            navigate({ source: "Fab", status: missing ? "No cover art" : "" })
+          }
         />
       )}
       {modal && modal !== "fab" && (
@@ -1093,7 +1095,7 @@ function App() {
               >
                 Reset grid size and view
               </button>
-              <p className="version">Complete Asset Library · v0.5.0</p>
+              <p className="version">Complete Asset Library · v0.6.0</p>
             </>
           )}
           {modal === "delete" && (
@@ -1227,11 +1229,24 @@ function App() {
                 {a.kind}
               </div>
               <div className="wrap buttons">
-                {a.url && (
-                  <button className="primary" onClick={() => link(a.url!)}>
-                    <ExternalLink />
-                    Open listing
+                {!sample &&
+                a.fabId &&
+                a.url === "https://www.fab.com/library/assets/" + a.fabId ? (
+                  <button
+                    className="primary"
+                    onClick={() =>
+                      call("fabProduct", { id: a.fabId }).catch(report)
+                    }
+                  >
+                    <ExternalLink /> Open in My Library
                   </button>
+                ) : (
+                  a.url && (
+                    <button className="primary" onClick={() => link(a.url!)}>
+                      <ExternalLink />
+                      Open listing
+                    </button>
+                  )
                 )}
                 {a.path && !a.missing && (
                   <button
@@ -1247,6 +1262,12 @@ function App() {
                   Edit
                 </button>
               </div>
+              {a.fabId && !a.cover && !a.autoCover && (
+                <p>
+                  No Fab artwork was available. Use Edit to choose your own
+                  cover.
+                </p>
+              )}
               {a.typeBasis === "Needs review" && (
                 <form
                   className="reviewType"

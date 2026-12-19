@@ -200,6 +200,10 @@ fn run(app: AppHandle, action: &str, p: Value) -> Result<Value> {
             app.opener().reveal_item_in_dir(path.replace('/', "\\"))?;
             Value::Null
         }
+        "fabProduct" => {
+            fab::live::open_product(&app, id)?;
+            Value::Null
+        }
         "url" => {
             let url = tauri::Url::parse(p["url"].as_str().context("No link")?)?;
             if !matches!(url.scheme(), "http" | "https") || url.host_str().is_none() {

@@ -1335,9 +1335,56 @@ dialog .error {
   margin-top: 5px;
   font-size: 13px;
 }
-.fabPreview .fabWarning {
+dialog .fabWarning {
   color: #ffd6a1;
   padding: 8px 12px;
   border-left: 2px solid #ebb574;
   background: #efa84a0e;
+}
+.fabPreview .fabMatch,
+dialog .fabMatch {
+  color: #91e6c9;
+  font-weight: 550;
+}
+.fabTitleCard {
+  position: absolute;
+  inset: 0;
+  container-type: inline-size;
+}
+.fabTitleCard > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.fabTitleCard > div {
+  position: absolute;
+  left: 9%;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 80%;
+  color: #fafafa;
+  text-shadow: 0 1px 6px #0005;
+}
+.fabTitleCard b {
+  display: block;
+  letter-spacing: -0.06em;
+  font-size: 21cqw;
+  font-weight: 680;
+  line-height: 1.1;
+}
+.fabTitleCard span {
+  display: block;
+  margin-top: 3cqw;
+  font-size: clamp(9px, 5cqw, 15px);
+  font-weight: 550;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #ffffffcf;
+}
+@container (width < 132px) {
+  .fabTitleCard span {
+    display: none;
+  }
 }

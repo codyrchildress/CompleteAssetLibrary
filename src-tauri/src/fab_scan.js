@@ -11,6 +11,8 @@
   const state = (window.__calFabScan ??= {
     seen: new Set(),
     queued: new Set(),
+    noSource: new Map(),
+    failures: new Map(),
     work: [],
     ready: [],
     active: 0,
@@ -21,14 +23,66 @@
   });
   const clean = (value) =>
     (value || "").trim().replace(/\s+/g, " ").slice(0, 250);
-  const selector = "a[href*='/listings/']";
+  const selector = "a[href*='/listings/'],a[href*='/library/assets/']";
+  // Only retrieve card art from known public image hosts, without session cookies.
+  const hosts = new Set([
+    "media.fab.com",
+    "cdn1.epicgames.com",
+    "cdn2.unrealengine.com",
+    "cdn1.unrealengine.com",
+    "cdn2.epicgames.com",
+  ]);
+  function imageSources(card, id) {
+    const candidates = new Set();
+    let reason = "without a source image";
+    function add(value) {
+      if (!value || value.length > 4096) return;
+      let url;
+      try {
+        url = new URL(value, location.href);
+      } catch {
+        return;
+      }
+      if (url.protocol !== "https:" || url.port || url.username || url.password)
+        return;
+      if (!hosts.has(url.hostname)) {
+        reason = "from unsupported image hosts";
+        return;
+      }
+      if (/\/(?:avatars?|profile_pictures?|logos?)\//i.test(url.pathname))
+        return;
+      candidates.add(url.href);
+    }
+    for (const el of card.querySelectorAll(
+      "img, picture source, video[poster]",
+    )) {
+      if (el.closest("a[href*='/sellers/']")) continue;
+      add(el.currentSrc);
+      add(el.poster);
+      add(el.getAttribute("src"));
+      add(el.getAttribute("data-src"));
+      for (const entry of (
+        el.srcset ||
+        el.getAttribute("data-srcset") ||
+        ""
+      ).split(","))
+        add(entry.trim().split(/\s+/)[0]);
+    }
+    if (!candidates.size) {
+      for (const el of card.querySelectorAll("[style*='background']"))
+        add(el.style.backgroundImage.match(/url\(["']?([^"')]+)["']?\)/)?.[1]);
+    }
+    if (!candidates.size) state.noSource.set(id, reason);
+    else state.noSource.delete(id);
+    return [...candidates].slice(0, 3);
+  }
   const uid = (a) => {
     if (!["https://fab.com", "https://www.fab.com"].includes(a.origin))
       return "";
     return (
       a.pathname
         .match(
-          /^\/listings\/([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})\/?$/i,
+          /^\/(?:listings|library\/assets)\/([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})\/?$/i,
         )?.[1]
         ?.toLowerCase() || ""
     );
@@ -45,7 +99,16 @@
   let backlog = false;
   for (const link of links) {
     const id = uid(link);
-    if (state.seen.has(id) && state.queued.has(id)) continue;
+    if (state.seen.has(id)) {
+      if (state.queued.has(id)) continue;
+      // Revisit lazy tiles as they enter the viewport.
+      const rect = link.getBoundingClientRect();
+      if (
+        rect.bottom < -window.innerHeight ||
+        rect.top > 2 * window.innerHeight
+      )
+        continue;
+    }
     if (rows.length >= 100) {
       backlog = true;
       break;
@@ -87,28 +150,38 @@
       clean(img?.alt);
     if (!name) continue;
     if (!state.seen.has(id)) {
-      rows.push({ id, name, publisher: seller });
+      const row = { id, name, publisher: seller };
+      if (link.pathname.startsWith("/library/assets/")) row.libraryAsset = true;
+      rows.push(row);
       state.seen.add(id);
     }
-    if (img && !state.queued.has(id)) {
-      const src = img.currentSrc || img.src;
-      if (/^https:\/\/media\.fab\.com\//i.test(src)) {
+    if (!state.queued.has(id)) {
+      const sources = imageSources(card, id);
+      if (sources.length) {
         state.queued.add(id);
-        state.work.push({ id, src });
+        state.work.push({ id, sources, retry: false });
       }
     }
   }
   // Read public art without sending login cookies. A failed cover never blocks a card.
   const pump = () => {
     while (state.active < 4 && state.work.length && state.ready.length < 24) {
-      const { id, src } = state.work.shift();
+      const { id, sources, retry } = state.work.shift();
+      const src = sources[0];
       state.active++;
       const image = new Image();
       image.crossOrigin = "anonymous";
       image.referrerPolicy = "no-referrer";
+      let saved = false;
       const done = () => {
         clearTimeout(timer);
         image.onload = image.onerror = null;
+        if (!saved) {
+          if (sources.length > 1)
+            state.work.push({ id, sources: sources.slice(1), retry: false });
+          else if (!retry) state.work.push({ id, sources, retry: true });
+          else state.failures.set(id, "failed to load");
+        }
         state.active--;
         pump();
       };
@@ -124,33 +197,80 @@
             .getContext("2d")
             .drawImage(image, 0, 0, canvas.width, canvas.height);
           const jpeg = canvas.toDataURL("image/jpeg", 0.8).split(",")[1];
-          if (jpeg && jpeg.length < 160000) state.ready.push({ id, jpeg });
+          if (
+            jpeg &&
+            jpeg.length < 160000 &&
+            canvas.width >= 4 &&
+            canvas.height >= 4
+          ) {
+            state.ready.push({ id, jpeg });
+            saved = true;
+          }
         } catch {
           /* Missing or unsupported artwork is optional. */
         } finally {
           done();
         }
       };
-      image.src = src;
+      // A normal, non-CORS page load can leave a response without CORS headers
+      // in the browser cache. Revalidate public unsigned previews on retry.
+      const url = new URL(src);
+      if (retry && !url.search) url.searchParams.set("preview", "1");
+      image.src = url.href;
     }
   };
   pump();
   const covers = state.ready.splice(0, 12);
   const pending = state.active + state.work.length + state.ready.length;
+  const problems = new Map();
+  for (const map of [state.noSource, state.failures])
+    for (const reason of map.values())
+      problems.set(reason, (problems.get(reason) || 0) + 1);
+  const artStatus = [...problems]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([reason, n]) => n + " " + reason)
+    .join(" · ");
+  // Fab announces loaded results outside <main>. Its "All products" badge
+  // rounds larger numbers, so sum exact top-level categories when available.
   let total = null;
-  for (const el of root.querySelectorAll(
-    "[role=log], [role=status], h1, [aria-setsize]",
+  const number = (text) =>
+    /^\d[\d,]*$/.test(text) ? Number(text.replace(/,/g, "")) : 0;
+  for (const el of document.querySelectorAll(
+    "[role=log], [role=status], [aria-live], main h1",
   )) {
-    const value =
-      el.getAttribute("aria-setsize") ||
-      el.textContent.match(
-        /([\d,]+)\s+(?:results? available|products?\b|assets?\b)/i,
-      )?.[1];
-    const number = Number(value?.replace(/,/g, ""));
-    if (number > 0 && Number.isSafeInteger(number)) {
-      total = number;
-      break;
+    const text = clean(el.textContent);
+    const reported = number(
+      text.match(
+        /(?:^|\s)([\d,]+)\s+(?:results? available|products?\b|assets?\b)/i,
+      )?.[1],
+    );
+    if (reported) total = Math.max(total || 0, reported);
+  }
+  const all = [...document.querySelectorAll("[role=treeitem]")].find((el) =>
+    /^All products/i.test(clean(el.textContent)),
+  );
+  if (all) {
+    const count = (el) =>
+      number(clean(el.textContent).match(/(?:^|[^.\d,])([\d,]+)$/)?.[1]);
+    let exact = count(all);
+    if (!exact && /[KM]$/i.test(clean(all.textContent))) {
+      const siblings = [
+        ...(all.closest("[role=tree]") || all.parentElement).querySelectorAll(
+          "[role=treeitem]",
+        ),
+      ].filter(
+        (el) => el !== all && !el.parentElement.closest("[role=treeitem]"),
+      );
+      const counts = siblings.map(count);
+      const rounded = clean(all.textContent).match(/([\d.]+)([KM])$/i);
+      if (rounded && counts.length > 1 && counts.every(Boolean)) {
+        const scale = rounded[2].toUpperCase() === "K" ? 1000 : 1000000;
+        const sum = counts.reduce((a, b) => a + b, 0);
+        if (Math.abs(sum / scale - Number(rounded[1])) <= 0.051) exact = sum;
+      }
     }
+    if (exact) total = Math.max(total || 0, exact);
   }
   if (!links.length) return { rows, covers, pending, total, empty: true };
   let scroll = document.scrollingElement;
@@ -229,6 +349,7 @@
     covers,
     pending,
     total,
+    artStatus,
     empty: false,
     bottom: bottom && !paused,
     busy,

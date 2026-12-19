@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.0 · December 19, 2026
+
+Imports Fab library-only links alongside public listings, including from saved pages. The scanner retries missing artwork and checks the product count against Fab’s reported results. The preview flags discrepancies and counts previously saved products absent from the scan. The import report includes restored and missing covers. Refreshes keep your edits and any products missing from the latest scan. Library-only cards can open directly in the signed-in Fab session. Find products missing artwork under **Availability → No cover art**. Their local title cards give way to original or custom art when available.
+
 ## 0.5.0 · December 19, 2026
 
 Adds **Scan Fab library**. Sign in through the dedicated Fab window, let the app scroll through My Library, then review unique products and available covers. You can cancel, stop early or import a selection. The preview warns when a scan stops early or differs from a visible Fab total. The saved-page importer remains available.

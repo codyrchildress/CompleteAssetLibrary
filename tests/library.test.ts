@@ -108,3 +108,18 @@ test("only unresolved types are sent to review", () => {
     [items[0]],
   );
 });
+test("no cover art respects store and manual covers", () => {
+  const blank = { ...assets[0], tile: undefined, source: "Fab" };
+  const results = filter(
+    [
+      blank,
+      { ...blank, autoCover: "thumb.png" },
+      { ...blank, cover: "manual.png" },
+      { ...blank, source: "Unity Asset Store" },
+      { ...blank, tile: 0 },
+    ],
+    { ...initial, status: "No cover art", source: "Fab" },
+    sorts[0],
+  );
+  assert.deepEqual(results, [blank]);
+});

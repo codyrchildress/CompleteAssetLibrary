@@ -138,6 +138,9 @@ test("automatic scan can be canceled and flags a short preview without importing
     let token = 0,
       polls = 0;
     const actions: string[] = [];
+    const allowFinish = new Promise<void>((resolve) =>
+      Object.assign(window, { finishPreview: resolve }),
+    );
     Object.assign(window, {
       isTauri: true,
       actions,
@@ -163,6 +166,7 @@ test("automatic scan can be canceled and flags a short preview without importing
             const scan = { token, count: 1, covers: 0, total: 3 };
             if (token === 1 || polls++ === 0)
               return { ...scan, stage: "scanning" };
+            await allowFinish;
             return {
               preview: {
                 token,
@@ -197,10 +201,12 @@ test("automatic scan can be canceled and flags a short preview without importing
   await expect(dialog.getByText("Review now")).toBeDisabled();
   await dialog.getByText("Cancel scan").click();
   await start.click();
-  await expect(dialog).toContainText("1 of 3 products found");
+  await expect(dialog).toContainText("1 product found");
+  await page.evaluate(() => (window as any).finishPreview());
   await expect(dialog.getByRole("alert")).toContainText(
     "Fab reported 3 products",
   );
+  await expect(dialog).toContainText("2 missing from this scan");
   await expect(dialog).not.toContainText("0 saved");
   await expect(dialog.getByText("Import selected (1)")).toBeEnabled();
   await dialog.getByText("Cancel", { exact: true }).click();
@@ -208,4 +214,50 @@ test("automatic scan can be canceled and flags a short preview without importing
   expect(actions).toContain("fabLiveCancel");
   expect(actions).toContain("fabCancel");
   expect(actions).not.toContain("fabImport");
+});
+test("reads both library routes and the status outside main, then recovers lazy art", async ({
+  page,
+}) => {
+  await fixture(
+    page,
+    "<ul>" +
+      tile(1).replace("/listings/", "/library/assets/") +
+      tile(2) +
+      tile(2).replace("/listings/", "/library/assets/") +
+      "</ul></main><div role='status'>1,209 results available</div><main>",
+  );
+  const first = await step(page);
+  expect(first.rows).toHaveLength(2);
+  expect(first.rows[0]).toMatchObject({
+    id: id(1),
+    libraryAsset: true,
+    name: "Village 1",
+    publisher: "Oak",
+  });
+  expect(first.total).toBe(1209);
+  await page
+    .locator("li")
+    .first()
+    .evaluate((el) =>
+      el.insertAdjacentHTML(
+        "beforeend",
+        '<img data-src="https://media.fab.com/lazy.svg">',
+      ),
+    );
+  await step(page);
+  await expect.poll(async () => (await step(page)).covers[0]?.id).toBe(id(1));
+});
+test("uses exact top-level product counts for a rounded total and ignores foreign assets", async ({
+  page,
+}) => {
+  await fixture(
+    page,
+    '<div role="tree"><div role="treeitem">All products 1.2K</div><div role="treeitem">3D<span>848</span></div><div role="treeitem">Other 361</div></div><div role="status">12 results available</div><ul>' +
+      tile(1) +
+      tile(2).replace("/listings/", "https://fake.invalid/library/assets/") +
+      "</ul>",
+  );
+  const first = await step(page);
+  expect(first.total).toBe(1209);
+  expect(first.rows).toHaveLength(1);
 });

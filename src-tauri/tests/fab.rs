@@ -71,7 +71,7 @@ fn private_preview_selective_import_and_update() {
     let saved = batch
         .import(&home, &mut db, std::slice::from_ref(&id))
         .unwrap();
-    assert_eq!(saved, json!({"count":1,"added":1,"covers":1}));
+    assert_eq!(saved, json!({"count":1,"added":1,"covers":1,"recovered":0}));
     let old = catalog::records(&db).unwrap().remove(0);
     assert_eq!(old["kind"], "Environment");
     assert_eq!(old["url"], format!("https://www.fab.com/listings/{A}"));
@@ -135,4 +135,52 @@ fn rejects_wrong_origins_empty_and_partial_batches() {
         assert!(fab::Batch::read(std::slice::from_ref(&other)).is_err());
     }
     fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn library_assets_keep_their_route_and_can_recover_missing_covers() {
+    let home = std::env::temp_dir().join(format!(
+        "cal-fab-private-{}-{}",
+        std::process::id(),
+        catalog::now()
+    ));
+    let mut db = catalog::open(&home).unwrap();
+    let page = home.join("fixture.mhtml");
+    let markup = format!(
+        r#"<article><a href="/library/assets/{A}?ignore=tracking">Winter Village</a><img src="cid:cover1"></article>
+      <article><a href="/listings/{B}">Second</a></article>
+      <a href="https://not-fab.example/library/assets/{B}">Invalid</a>"#
+    );
+    let url = "https://www.fab.com/library";
+    fs::write(&page, snapshot(url, &markup, false)).unwrap();
+    let batch = fab::Batch::read(std::slice::from_ref(&page)).unwrap();
+    let preview = batch.preview(&db).unwrap();
+    assert_eq!(preview["skipped"], 1);
+    assert_eq!(preview["absent"], 0);
+    let key = format!("fab:{A}");
+    let saved = batch
+        .import(&home, &mut db, &[key.clone(), format!("fab:{B}")])
+        .unwrap();
+    assert_eq!(saved["added"], 2);
+    assert_eq!(saved["covers"], 0);
+    catalog::edit(&mut db, &key, json!({"notes":"keep","star":true})).unwrap();
+    fs::write(&page,snapshot(url,&format!(r#"<article><a href="/library/assets/{A}/">Winter Village</a><img src="cid:cover1"></article>"#),true)).unwrap();
+    let updated = fab::Batch::read(&[page]).unwrap();
+    let preview = updated.preview(&db).unwrap();
+    assert_eq!(preview["absent"], 1);
+    assert_eq!(preview["items"][0]["existing"], true);
+    let report = updated
+        .import(&home, &mut db, std::slice::from_ref(&key))
+        .unwrap();
+    assert_eq!(report["recovered"], 1);
+    assert_eq!(report["added"], 0);
+    let records = catalog::records(&db).unwrap();
+    assert_eq!(records.len(), 2);
+    let a = records.iter().find(|a| a["id"] == key).unwrap();
+    assert_eq!(a["url"], format!("https://www.fab.com/library/assets/{A}"));
+    assert!(a["autoCover"].is_string());
+    assert_eq!(a["notes"], "keep");
+    assert_eq!(a["star"], true);
+    drop(db);
+    fs::remove_dir_all(home).unwrap();
 }

@@ -27,10 +27,16 @@
 - [x] Scan the Fab library across scrolls and page changes with a separate Epic sign-in window.
 - [x] Show progress, allow early review or cancellation, and flag mismatched counts before import.
 
+## 0.6 · Fab coverage and artwork
+
+- [x] Import Fab library-only product links and keep their correct destinations.
+- [x] Compare scan counts with Fab’s reported results and show missing and restored artwork.
+- [x] Preserve edits and previously saved products when refreshing a subset.
+- [x] Verify a signed-in library against the final Fab total, check unlisted product pages and offer a missing-art filter.
+
 ## Next · Import more of the library
 
-- [ ] Check coverage on a signed-in Fab library and compare legacy Unreal Marketplace purchases with launcher availability.
-
+- [ ] Compare legacy Unreal Marketplace purchases with launcher availability.
 - [ ] Detect incomplete or stale sets of saved pages and report gaps before importing.
 - [ ] Add a previewable CSV/JSON import for purchases from additional stores, with stable source IDs and conflict reporting.
 - [ ] Add progress, cancellation, path relinking and missing artwork tools.

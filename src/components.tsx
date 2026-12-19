@@ -73,6 +73,57 @@ export function Kind({ kind }: { kind: string }) {
     )[kind] || Boxes;
   return <Icon />;
 }
+// A local title card for products whose original thumbnail is unavailable.
+// It is display-only, so it never masks missing artwork or prevents a retry.
+function FabTitleCard({ asset }: { asset: Asset }) {
+  const seed = Number.parseInt((asset.fabId ?? "").slice(0, 6), 16) || 0;
+  const hue = [173, 211, 246, 268, 325, 24, 148, 350][seed % 8];
+  const words = asset.name.match(/[\p{L}\p{N}]+/gu) || [];
+  const letters = (
+    words.length > 1
+      ? words
+          .slice(0, 2)
+          .map((w) => Array.from(w)[0])
+          .join("")
+      : Array.from(words[0] || "Fab")
+          .slice(0, 2)
+          .join("")
+  ).toUpperCase();
+  return (
+    <div
+      className="fabTitleCard"
+      aria-hidden="true"
+      style={{
+        background: `radial-gradient(ellipse at 80% 90%, hsl(${hue} 52% 41%),transparent 63%),linear-gradient(120deg, hsl(${hue + 18} 45% 15%),hsl(${hue} 46% 23%))`,
+      }}
+    >
+      <svg
+        viewBox="0 0 320 196"
+        preserveAspectRatio="xMidYMid slice"
+        fill="none"
+        stroke={`hsl(${hue} 80% 79%)`}
+        strokeWidth=".95"
+      >
+        <g transform={`translate(245 110) rotate(${(seed % 130) - 65})`}>
+          {Array.from({ length: 24 }, (_, i) => (
+            <ellipse
+              key={i}
+              cx={i * 1.5}
+              rx={21 + i * 4.6}
+              ry={45 + i * 4.3}
+              transform={`rotate(${i * (3 + (seed % 5))})`}
+              opacity={0.8 - i * 0.023}
+            />
+          ))}
+        </g>
+      </svg>
+      <div>
+        <b>{letters}</b>
+        <span>{asset.publisher || asset.kind}</span>
+      </div>
+    </div>
+  );
+}
 export function Preview({
   a,
   home,
@@ -120,6 +171,7 @@ export function Preview({
         onError={() => fail(true)}
       />
     );
+  if (a.fabId) return <FabTitleCard asset={a} />;
   if (a.tile !== undefined)
     return (
       <div

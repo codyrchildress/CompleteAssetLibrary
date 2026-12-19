@@ -127,3 +127,63 @@ test("preview, cancel, select a subset and browse Fab with Unity", async ({
   await page.getByLabel("Search assets").fill("fixture1");
   await expect(cards).toHaveCount(1);
 });
+test("library-only products use the Fab session and show a local title card when art is unavailable", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const fabId = "a0000000-0000-4000-8000-000000000001";
+    const first = {
+      id: "fab:" + fabId,
+      fabId,
+      name: "Forest Gate",
+      kind: "Environment",
+      publisher: "Pine Studio",
+      source: "Fab",
+      added: 1,
+      tags: [],
+      url: "https://www.fab.com/library/assets/" + fabId,
+    };
+    Object.assign(window, {
+      isTauri: true,
+      __TAURI_INTERNALS__: {
+        invoke: async (
+          _: string,
+          { action, p }: { action: string; p: any },
+        ) => {
+          if (action === "load")
+            return {
+              home: "",
+              collections: [],
+              roots: [],
+              assets: [
+                first,
+                {
+                  ...first,
+                  id: "fab:fixture2",
+                  fabId: "fixture2",
+                  name: "Wind",
+                  cover:
+                    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E",
+                },
+              ],
+            };
+          if (action === "fabProduct") {
+            Object.assign(window, { opened: p.id });
+            return null;
+          }
+          throw Error(action);
+        },
+      },
+    });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Availability" }).click();
+  await page.getByRole("button", { name: "No cover art" }).click();
+  await expect(page.locator("article")).toHaveCount(1);
+  await expect(page.locator(".fabTitleCard b")).toHaveText("FG");
+  await page.getByText("Forest Gate", { exact: true }).click();
+  await page.getByRole("button", { name: "Open in My Library" }).click();
+  await expect
+    .poll(() => page.evaluate(() => (window as any).opened))
+    .toBe("a0000000-0000-4000-8000-000000000001");
+});
