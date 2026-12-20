@@ -47,7 +47,7 @@ fn account_and_local_records_share_one_card() {
     assert_eq!(linked["name"], "River & Bay 123");
     assert_eq!(linked["purchaseDate"], "Mar 2, 2026");
     assert_eq!(linked["storeVersion"], "2.0");
-    assert_eq!(linked["tags"], json!(["Nature", "3D"]));
+    assert_eq!(linked["tags"], json!(["Nature", "3D", "Water"]));
     assert_eq!(linked["star"], true);
     assert_eq!(linked["unityHidden"], true);
     assert_eq!(linked["added"], 2);
@@ -86,6 +86,65 @@ fn account_and_local_records_share_one_card() {
     assert_eq!(reset["typeBasis"], "Needs review");
     assert_eq!(reset["tags"], json!(["Personal"]));
     assert_eq!(reset["notes"], "Updated");
+    drop(db);
+    fs::remove_dir_all(home).unwrap();
+}
+#[test]
+fn tag_exceptions_survive_refresh_and_never_hide_store_labels() {
+    let home = std::env::temp_dir().join(format!("cal-tag-test-{}", catalog::now()));
+    let mut db = catalog::open(&home).unwrap();
+    let first =
+        json!({"fabId":"fixture","name":"Fantasy Village","kind":"Package","tags":["Indie"]});
+    db.execute(
+        "INSERT INTO records(id,data) VALUES('fab:fixture',?1)",
+        [first.to_string()],
+    )
+    .unwrap();
+    let card = |db: &rusqlite::Connection| catalog::records(db).unwrap().pop().unwrap();
+    catalog::edit(
+        &mut db,
+        "fab:fixture",
+        json!({"hiddenSuggestions":["Fantasy","Indie"],"kind":"Image","notes":"Keep"}),
+    )
+    .unwrap();
+    let a = card(&db);
+    assert_eq!(a["tags"], json!(["Indie", "Architecture"]));
+    assert_eq!(a["suggestedTags"], json!(["Architecture"]));
+    assert_eq!(a["tagEvidence"]["Fantasy"], "Title · fantasy");
+    let mut refreshed = first;
+    refreshed["name"] = json!("Medieval Village");
+    db.execute("UPDATE records SET data=?1", [refreshed.to_string()])
+        .unwrap();
+    assert_eq!(
+        card(&db)["tags"],
+        json!(["Indie", "Medieval", "Architecture"])
+    );
+    refreshed["tags"] = json!(["Indie", "Fantasy"]);
+    db.execute("UPDATE records SET data=?1", [refreshed.to_string()])
+        .unwrap();
+    let labels = json!(["Indie", "Fantasy", "Medieval", "Architecture"]);
+    assert_eq!(card(&db)["tags"], labels);
+    assert!(card(&db)["tagEvidence"]["Fantasy"].is_null());
+    catalog::edit(&mut db, "fab:fixture", json!({"tags":["Custom"]})).unwrap();
+    let custom = card(&db);
+    assert_eq!(custom["tags"], json!(["Custom"]));
+    assert_eq!(custom["automaticTags"], labels);
+    assert_eq!(custom["tagEvidence"], json!({}));
+    catalog::edit(
+        &mut db,
+        "fab:fixture",
+        json!({"tags":null,"hiddenSuggestions":null}),
+    )
+    .unwrap();
+    let reset = card(&db);
+    assert_eq!(reset["tags"], labels);
+    assert_eq!(reset["kind"], "Image");
+    assert_eq!(reset["notes"], "Keep");
+    assert_eq!(
+        db.query_row("SELECT data FROM records", [], |r| r.get::<_, String>(0))
+            .unwrap(),
+        refreshed.to_string()
+    );
     drop(db);
     fs::remove_dir_all(home).unwrap();
 }

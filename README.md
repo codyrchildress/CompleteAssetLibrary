@@ -40,9 +40,13 @@ The importer reads names, seller information, links and available cover images. 
 
 Open **Tags** to search the tags on the current results. Check multiple tags to require all of them. For example, combine **Fantasy** and **Low Poly**, then choose **Environment** under Asset types. Counts show how many of the current results have each tag. Remove one selected tag with its × or use **Clear** to reset the filters. Alternate spellings such as Lowpoly and Low Poly match together.
 
-Unity products get their type from cached package categories, recognized labels or title keywords, in that order. Open a card and check **Type source** to see the evidence. Sparkles mark suggested tags for themes, styles or features. These offline rules can misread ambiguous names. They do not verify package contents, license terms or compatibility.
+For Unity, a specific cache category or recognized store label takes priority over the title. For Fab and Unity, the app checks the product’s function before its subject. A forest sound pack can be **Audio** with a **Forest** tag. Publisher and series help identify some Epic Games and Quixel packs. Open a product and check **Type source**. Use **Needs review** to assign a type to an unclear product, or confirm **Package** for a mixed pack. **Use automatic type** clears a manual type choice.
 
-Fab products use the same title and theme rules. Open **Needs review** for store packages with no clear type. Choose a type on the card and press **Set type**, or confirm **Package** for a mixed pack. Use **Edit** on any card to correct its type or tags. Your edits persist across refreshes. **Use automatic type** removes a manual store type override. Editing the tag list replaces the whole list with your selection. You can browse existing purchases immediately without importing the pages again.
+Sparkles mark suggested tags. Open **Automatic tags** on the product to see the matching words and their source. **Hide** removes one suggestion from the card and tag filters. **Restore** brings it back. These choices survive refreshes, and a new label supplied by the store still appears. Use **Untagged** to find assets with no visible tags across all sources.
+
+Changing the tag list in **Edit** gives that product a custom list and pauses suggestions. Open **Custom tags** to preview the automatic list. **Use automatic tags** replaces your custom list and restores hidden suggestions. Editing other fields leaves tag choices alone.
+
+The rules run offline when you open the library. Existing purchases need no new import. Ambiguous names can lead to incorrect guesses. A match does not verify package contents, license terms or compatibility.
 
 ## Previews and limits
 

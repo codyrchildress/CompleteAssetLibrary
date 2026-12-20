@@ -86,9 +86,7 @@ pub fn records(db: &Connection) -> Result<Vec<Value>> {
             if e["kind"].is_string() {
                 v["typeBasis"] = json!("Manual");
             }
-            if e["tags"].is_array() {
-                v["suggestedTags"] = json!([]);
-            }
+            classify::apply_tag_edits(&mut v, &e);
             for k in [
                 "name",
                 "source",

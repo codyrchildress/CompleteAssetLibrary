@@ -12,6 +12,7 @@ import {
   List,
   Box,
   ClipboardList,
+  Tags,
   Sparkles,
   ArrowDownWideNarrow,
   HardDrive,
@@ -60,7 +61,7 @@ import {
   Kind,
 } from "./components";
 import { FabImport } from "./fab";
-import { Editor, toggle } from "./editor";
+import { Editor, TagSuggestions, toggle } from "./editor";
 
 const native = isTauri();
 const call = <T,>(action: string, p: unknown = {}) =>
@@ -81,6 +82,7 @@ function App() {
   const [limit, setLimit] = useState(80);
   const [hidden, hide] = useState(window.innerWidth <= 810);
   const [modal, show] = useState("");
+  const [applying, setApplying] = useState(false);
   const [chosen, select] = useState("");
   const [name, setName] = useState("");
   const [renaming, rename] = useState("");
@@ -112,6 +114,7 @@ function App() {
     [assets],
   );
   const toReview = assets.filter((a) => a.typeBasis === "Needs review").length;
+  const untagged = assets.filter((a) => !a.tags?.length).length;
   const heading = f.collection || f.source || f.page;
   const filtered = f.search || f.tags.length > 0 || f.kind || f.status;
   const set = (data: Partial<Filters>) => setF({ ...f, ...data });
@@ -165,13 +168,17 @@ function App() {
     if (sample) localStorage.setItem("demo-v1", JSON.stringify(data));
     setLib(data);
   }
-  async function resetType(id: string) {
+  async function applyMetadata(id: string, data: Record<string, unknown>) {
+    if (sample || applying) return;
+    setApplying(true);
     try {
-      await call("save", { id, data: { kind: null } });
+      await call("save", { id, data });
       setLib(await call<Library>("load"));
       problem("");
     } catch (e) {
       report(e);
+    } finally {
+      setApplying(false);
     }
   }
   async function save(item: Asset, finish = false, confirmType = false) {
@@ -187,14 +194,19 @@ function App() {
       if (!sample) await call("save", { id: item.id, data: changes });
       if (old?.typeBasis && changes.kind)
         item = { ...item, typeBasis: "Manual" };
-      if (old?.suggestedTags && changes.tags)
-        item = { ...item, suggestedTags: [] };
-      update({
-        ...lib,
-        assets: exists
-          ? assets.map((x) => (x.id === item.id ? item : x))
-          : [item, ...assets],
-      });
+      if (!sample && old?.tagEvidence && changes.tags) {
+        // The native projection supplies a preview of the full automatic list.
+        setLib(await call<Library>("load"));
+      } else {
+        if (old?.suggestedTags && changes.tags)
+          item = { ...item, suggestedTags: [] };
+        update({
+          ...lib,
+          assets: exists
+            ? assets.map((x) => (x.id === item.id ? item : x))
+            : [item, ...assets],
+        });
+      }
       if (finish) {
         if (!exists) {
           setSort(sorts[0]);
@@ -469,6 +481,8 @@ function App() {
             nav("Needs review", <ClipboardList />, toReview, {
               page: "Needs review",
             })}
+          {(untagged > 0 || f.page === "Untagged") &&
+            nav("Untagged", <Tags />, untagged, { page: "Untagged" })}
           <h3>
             Sources
             <button
@@ -669,11 +683,13 @@ function App() {
             value={f.kind}
             onChange={(kind) => set({ kind })}
           />
-          <TagFilter
-            results={results}
-            selected={f.tags}
-            onChange={(tags) => set({ tags })}
-          />
+          {f.page !== "Untagged" && (
+            <TagFilter
+              results={results}
+              selected={f.tags}
+              onChange={(tags) => set({ tags })}
+            />
+          )}
           <Select
             icon={<HardDrive />}
             label="Availability"
@@ -806,11 +822,13 @@ function App() {
               <h2>
                 {!assets.length
                   ? "Start your asset library"
-                  : f.page === "Needs review" && !toReview
-                    ? "Review complete"
-                    : f.collection && !filtered
-                      ? "This collection is empty"
-                      : "No matching assets"}
+                  : f.page === "Untagged" && !untagged
+                    ? "Every asset has tags"
+                    : f.page === "Needs review" && !toReview
+                      ? "Review complete"
+                      : f.collection && !filtered
+                        ? "This collection is empty"
+                        : "No matching assets"}
               </h2>
               <p>
                 {!assets.length
@@ -1095,7 +1113,7 @@ function App() {
               >
                 Reset grid size and view
               </button>
-              <p className="version">Complete Asset Library · v0.6.0</p>
+              <p className="version">Complete Asset Library · v0.7.0</p>
             </>
           )}
           {modal === "delete" && (
@@ -1293,7 +1311,11 @@ function App() {
               {a.typeBasis === "Manual" &&
                 (a.productId || a.fabId) &&
                 !sample && (
-                  <button className="textLink" onClick={() => resetType(a.id)}>
+                  <button
+                    className="textLink"
+                    disabled={applying}
+                    onClick={() => applyMetadata(a.id, { kind: null })}
+                  >
                     Use automatic type
                   </button>
                 )}
@@ -1338,9 +1360,10 @@ function App() {
                         onClick={() => navigate({ tags: [t] })}
                         title={
                           a.suggestedTags?.includes(t)
-                            ? a.fabId
-                              ? "Suggested from Fab metadata"
-                              : "Suggested from Unity metadata"
+                            ? a.tagEvidence?.[t] ||
+                              (a.fabId
+                                ? "Suggested from Fab metadata"
+                                : "Suggested from Unity metadata")
                             : "Filter by this tag"
                         }
                       >
@@ -1352,6 +1375,14 @@ function App() {
                     ))}
                   </div>
                 </>
+              )}
+              {!sample && (
+                <TagSuggestions
+                  key={a.id}
+                  asset={a}
+                  saving={applying}
+                  apply={(data) => applyMetadata(a.id, data)}
+                />
               )}
               <h4>Collections</h4>
               {collections.map((c, i) => (

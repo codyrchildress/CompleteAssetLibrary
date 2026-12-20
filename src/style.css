@@ -44,6 +44,7 @@ button:disabled {
 button:focus-visible,
 input:focus-visible,
 select:focus-visible,
+summary:focus-visible,
 textarea:focus-visible {
   outline: 2px solid var(--purple);
   outline-offset: 2px;
@@ -960,6 +961,59 @@ code {
 }
 .tag:hover {
   background: #41355c;
+}
+.tagReasons {
+  margin-top: 14px;
+  font-size: 13px;
+  border: 1px solid #35353e;
+  background: #1f2027;
+  border-radius: 8px;
+  padding: 0 12px;
+}
+.tagReasons summary {
+  padding: 11px 0;
+  cursor: pointer;
+  color: #cbbeed;
+  font-weight: 550;
+}
+.tagReasons summary:hover {
+  color: white;
+}
+.tagReasons p,
+.tagWarning,
+.tagReason small {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+  display: block;
+}
+.tagReasons p {
+  margin: 0 0 10px;
+}
+.tagReason {
+  border-top: 1px solid #33343d;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.tagReason strong {
+  font-weight: 560;
+}
+.tagReason .suppressed {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.tagReason .textLink {
+  min-width: 58px;
+  padding: 8px;
+  margin: 0;
+  border-radius: 5px;
+}
+.tagReason .textLink:hover {
+  background: #373043;
 }
 dl {
   padding: 13px 0;

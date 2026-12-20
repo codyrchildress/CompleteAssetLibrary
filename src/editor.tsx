@@ -112,6 +112,13 @@ export function Editor({
           onChange={(e) => tag(e.target.value)}
           placeholder="Fantasy, Medieval, Modular"
         />
+        {a.tagEvidence &&
+          !a.automaticTags &&
+          tags !== (a.tags?.join(", ") || "") && (
+            <small className="tagWarning">
+              Saving a custom list pauses automatic tags for this product.
+            </small>
+          )}
       </label>
       {input("license", "License", "Terms or reference link")}
       <label>
@@ -150,3 +157,73 @@ export function Editor({
 }
 export const toggle = (arr: string[] = [], s: string) =>
   arr.includes(s) ? arr.filter((c) => c !== s) : [...arr, s];
+
+export function TagSuggestions({
+  asset,
+  saving,
+  apply,
+}: {
+  asset: Asset;
+  saving: boolean;
+  apply: (data: { hiddenSuggestions: string[] | null; tags?: null }) => void;
+}) {
+  if (asset.automaticTags) {
+    return (
+      <details className="tagReasons">
+        <summary>Custom tags · Review automatic tags</summary>
+        <p>This replaces your custom list and restores hidden suggestions.</p>
+        <div className="wrap">
+          {asset.automaticTags.length
+            ? asset.automaticTags.map((tag) => (
+                <span key={tag} className="tag">
+                  {tag}
+                </span>
+              ))
+            : "No automatic tags available. Your list will be cleared."}
+        </div>
+        <button
+          disabled={saving}
+          className="textLink"
+          onClick={() => apply({ tags: null, hiddenSuggestions: null })}
+        >
+          Use automatic tags
+        </button>
+      </details>
+    );
+  }
+  const suggestions = Object.entries(asset.tagEvidence || {});
+  if (!suggestions.length) return null;
+  const hidden = asset.hiddenSuggestions || [];
+  const count = suggestions.filter(([tag]) => hidden.includes(tag)).length;
+  return (
+    <details className="tagReasons">
+      <summary>
+        Automatic tags · {suggestions.length}
+        {count > 0 && " · " + count + " hidden"}
+      </summary>
+      <p>
+        Hide a suggestion for this product. New suggestions will still appear.
+      </p>
+      {suggestions.map(([tag, reason]) => {
+        const off = hidden.includes(tag);
+        const action = off ? "Restore" : "Hide";
+        return (
+          <div className="tagReason" key={tag}>
+            <div>
+              <strong className={off ? "suppressed" : ""}>{tag}</strong>
+              <small>{reason}</small>
+            </div>
+            <button
+              disabled={saving}
+              className="textLink"
+              aria-label={action + " " + tag}
+              onClick={() => apply({ hiddenSuggestions: toggle(hidden, tag) })}
+            >
+              {action}
+            </button>
+          </div>
+        );
+      })}
+    </details>
+  );
+}

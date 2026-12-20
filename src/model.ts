@@ -7,6 +7,9 @@ export type Asset = {
   star?: boolean;
   tags?: string[];
   suggestedTags?: string[];
+  tagEvidence?: Record<string, string>;
+  hiddenSuggestions?: string[];
+  automaticTags?: string[];
   typeBasis?: string;
   collections?: string[];
   publisher?: string;
@@ -132,6 +135,7 @@ export function filter(items: Asset[], f: Filters, sort: string) {
   const results = items.filter((a) => {
     if (f.page === "Needs review" && a.typeBasis !== "Needs review")
       return false;
+    if (f.page === "Untagged" && a.tags?.length) return false;
     if (f.page === "Favorites" && !a.star) return false;
     if (f.page === "Unity account" && !a.unityAccount) return false;
     if (f.page === "Hidden in Unity" && !a.unityHidden) return false;

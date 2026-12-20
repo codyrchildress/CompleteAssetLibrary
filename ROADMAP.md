@@ -34,6 +34,12 @@
 - [x] Preserve edits and previously saved products when refreshing a subset.
 - [x] Verify a signed-in library against the final Fab total, check unlisted product pages and offer a missing-art filter.
 
+## 0.7 · Smarter categorization and automatic tags
+
+- [x] Expand offline type and tag rules for Fab and Unity and compare results on a catalog copy.
+- [x] Show why each tag was suggested and support hiding or restoring it per product.
+- [x] Preview automatic tags for custom lists and find untagged assets across sources.
+
 ## Next · Import more of the library
 
 - [ ] Compare legacy Unreal Marketplace purchases with launcher availability.

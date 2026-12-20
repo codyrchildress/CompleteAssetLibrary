@@ -123,3 +123,27 @@ test("no cover art respects store and manual covers", () => {
   );
   assert.deepEqual(results, [blank]);
 });
+test("Untagged uses visible tags and works across sources", () => {
+  const items = [
+    { ...assets[0], tags: undefined },
+    { ...assets[1], tags: [], hiddenSuggestions: ["Magic"] },
+    { ...assets[2], tags: ["Gameplay"] },
+  ];
+  const matches = filter(items, { ...initial, page: "Untagged" }, sorts[0]);
+  assert.deepEqual(
+    matches.map((a) => a.id).sort(),
+    [items[0].id, items[1].id].sort(),
+  );
+  assert.deepEqual(
+    filter(
+      items,
+      { ...initial, page: "Untagged", search: items[1].name },
+      sorts[0],
+    ),
+    [items[1]],
+  );
+  assert.deepEqual(
+    filter(items, { ...initial, tags: ["Magic"] }, sorts[0]),
+    [],
+  );
+});

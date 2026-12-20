@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.0 · December 19, 2026
+
+Improves offline categorization for Unity and Fab, including gameplay tools, effects, clothing, environments and props. Suggested tags now show the metadata behind each match. Hide or restore individual suggestions while future tags continue to appear. Preview the automatic list before replacing a custom list. The new **Untagged** view finds assets with no visible tags. Existing stores and edits work without a new import.
+
 ## 0.6.0 · December 19, 2026
 
 Imports Fab library-only links alongside public listings, including from saved pages. The scanner retries missing artwork and checks the product count against Fab’s reported results. The preview flags discrepancies and counts previously saved products absent from the scan. The import report includes restored and missing covers. Refreshes keep your edits and any products missing from the latest scan. Library-only cards can open directly in the signed-in Fab session. Find products missing artwork under **Availability → No cover art**. Their local title cards give way to original or custom art when available.
